@@ -28,6 +28,7 @@ const FIELDS = [
   "places.userRatingCount",
   "places.businessStatus",
   "places.primaryTypeDisplayName",
+  "places.types",
   "nextPageToken",
 ].join(",");
 
@@ -43,12 +44,27 @@ type ApiPlace = {
   userRatingCount?: number;
   businessStatus?: string;
   primaryTypeDisplayName?: { text: string };
+  types?: string[];
 };
 
 export class PlacesError extends Error {}
 
 export function placesConfigured() {
   return !!process.env.GOOGLE_PLACES_API_KEY;
+}
+
+/** Tipi di Google che indicano un luogo geografico (comune, provincia, via…) e non un'attività */
+const GEO = new Set(["political", "locality", "sublocality", "administrative_area_level_1", "administrative_area_level_2", "administrative_area_level_3", "country", "postal_code", "route", "neighborhood", "colloquial_area", "natural_feature", "geocode"]);
+
+/** È un'attività vera? Google a volte restituisce il comune stesso (es. "Longobucco") */
+export function isBusiness(p: ApiPlace) {
+  return !(p.types ?? []).some((t) => GEO.has(t));
+}
+
+/** "Longobucco (CS)" → "Longobucco CS": la parentesi a Google non serve */
+export function placeQuery(sector: string, area: string) {
+  const a = area.replace(/\s*\(([A-Z]{2})\)\s*$/, " $1").trim();
+  return `${sector.trim()} a ${a}`;
 }
 
 export function toPlace(p: ApiPlace): Place {
@@ -88,7 +104,7 @@ export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
       if (res.status === 403 || /API key|not been used|disabled/i.test(msg)) throw new PlacesError(`Google rifiuta la chiave: controlla che la "Places API (New)" sia attiva e la fatturazione impostata (${msg})`);
       throw new PlacesError(`Google Places: ${msg}`);
     }
-    out.push(...(data.places ?? []).map(toPlace));
+    out.push(...(data.places ?? []).filter(isBusiness).map(toPlace));
     pageToken = data.nextPageToken;
     if (!pageToken) break;
   }

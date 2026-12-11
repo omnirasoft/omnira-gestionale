@@ -7,3 +7,8 @@ update public.prospects
  where website is null and coalesce(business_status, 'OPERATIONAL') = 'OPERATIONAL';
 
 alter table public.prospects drop column if exists site_source, drop column if exists site_guessed_at;
+
+-- Toglie i comuni che Google aveva restituito come se fossero aziende (es. "Longobucco", "Cosenza"):
+-- non hanno categoria, il nome coincide con il comune e non sono collegati a un lead.
+delete from public.prospects
+ where category is null and lead_id is null and lower(name) = lower(coalesce(city, ''));

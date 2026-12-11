@@ -7,7 +7,7 @@ import { type ActionResult, fromDbError } from "@/lib/action-result";
 import type { Json, ProspectStatus } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { generateMessages } from "./messages";
-import { PlacesError, getPlace, searchPlaces } from "./places";
+import { PlacesError, getPlace, placeQuery, searchPlaces } from "./places";
 import { scoreProspect } from "./scoring";
 import { type SiteCheck, checkSite } from "./site-check";
 
@@ -49,7 +49,7 @@ export async function runSearchAction(input: z.input<typeof searchSchema>): Prom
   const { sector, area, max } = parsed.data;
   let places;
   try {
-    places = await searchPlaces(`${sector} ${area}`, max);
+    places = await searchPlaces(placeQuery(sector, area), max);
   } catch (e) {
     return { ok: false, error: e instanceof PlacesError ? e.message : "Ricerca non riuscita: riprova tra poco" };
   }
