@@ -7,67 +7,33 @@ import { type ActionResult, fromDbError } from "@/lib/action-result";
 import type { Json, ProspectStatus } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { generateMessages } from "./messages";
-import { type Place, PlacesError, getPlace, searchPlaces } from "./places";
+import { PlacesError, getPlace, searchPlaces } from "./places";
 import { scoreProspect } from "./scoring";
 import { type SiteCheck, checkSite } from "./site-check";
-import { guessWebsite } from "./site-guess";
 
 const EDITORS = ["admin", "project_manager", "commerciale"] as const;
 const PATH = "/prospezione";
 
-/**
- * Analizza i siti in parallelo (6 alla volta) entro un tempo massimo, così la richiesta non scade.
- * Se Google non indica un sito, prima prova a trovarlo dal nome (una volta sola, o di nuovo se `guessAgain`).
- */
-async function analyzeMany(supabase: Awaited<ReturnType<typeof createClient>>, ids: string[], budgetMs: number, guessAgain = false) {
+/** Analizza i siti in parallelo (6 alla volta) entro un tempo massimo, così la richiesta non scade */
+async function analyzeMany(supabase: Awaited<ReturnType<typeof createClient>>, ids: string[], budgetMs: number) {
   const deadline = Date.now() + budgetMs;
-  const { data: rows } = await supabase
-    .from("prospects")
-    .select("id, name, city, phone, website, email, category, rating, reviews, business_status, site_source, site_guessed_at")
-    .in("id", ids);
+  const { data: rows } = await supabase.from("prospects").select("id, website, email, category, rating, reviews, business_status").in("id", ids);
   const queue = [...(rows ?? [])];
   let done = 0;
   async function worker() {
-    while (queue.length && Date.now() < deadline - 12_000) {
+    while (queue.length && Date.now() < deadline - 6500) {
       const p = queue.shift()!;
-      const patch: Record<string, unknown> = {};
-      if (!p.website && p.site_source !== "nessuno" && (!p.site_guessed_at || guessAgain)) {
-        const found = await guessWebsite(p);
-        p.site_guessed_at = new Date().toISOString();
-        patch.site_guessed_at = p.site_guessed_at;
-        if (found) {
-          p.website = found;
-          p.site_source = "trovato" as const;
-          Object.assign(patch, { website: found, site_source: "trovato" });
-        }
-      }
       const site = p.website ? await checkSite(p.website) : null;
       const s = scoreProspect(p, site);
       await supabase
         .from("prospects")
-        .update({
-          ...patch,
-          site: site as unknown as Json,
-          site_checked_at: new Date().toISOString(),
-          score: s.score,
-          reasons: s.reasons,
-          ...(!p.email && site?.emails[0] ? { email: site.emails[0] } : {}),
-        })
+        .update({ site: site as unknown as Json, site_checked_at: new Date().toISOString(), score: s.score, reasons: s.reasons, ...(!p.email && site?.emails[0] ? { email: site.emails[0] } : {}) })
         .eq("id", p.id);
       done++;
     }
   }
   await Promise.all(Array.from({ length: 6 }, worker));
   return { done, left: queue.length };
-}
-
-/** Dati di Google da salvare su un'azienda già nota: non cancella un sito trovato o inserito da noi */
-function googlePatch(p: Place, current: { site_source: string | null }) {
-  const now = new Date().toISOString();
-  if (p.website) return { ...p, site_source: "google" as const, google_fetched_at: now };
-  const rest: Partial<Place> = { ...p };
-  delete rest.website;
-  return current.site_source === "google" ? { ...rest, website: null, site_source: null, google_fetched_at: now } : { ...rest, google_fetched_at: now };
 }
 
 const searchSchema = z.object({
@@ -92,18 +58,17 @@ export async function runSearchAction(input: z.input<typeof searchSchema>): Prom
   if (error || !search) return fromDbError(error ?? { message: "insert" }) as ActionResult<never>;
 
   // aziende già viste: aggiorno solo i dati di Google, senza toccare stato e note
-  const { data: existing } = await supabase.from("prospects").select("id, place_id, site_source").in("place_id", places.map((p) => p.place_id));
-  const known = new Map((existing ?? []).map((e) => [e.place_id, e]));
+  const { data: existing } = await supabase.from("prospects").select("id, place_id").in("place_id", places.map((p) => p.place_id));
+  const known = new Map((existing ?? []).map((e) => [e.place_id, e.id]));
   const fresh = places.filter((p) => !known.has(p.place_id));
   for (const p of places.filter((p) => known.has(p.place_id))) {
-    const cur = known.get(p.place_id)!;
-    await supabase.from("prospects").update(googlePatch(p, cur)).eq("id", cur.id);
+    await supabase.from("prospects").update({ ...p, google_fetched_at: new Date().toISOString() }).eq("id", known.get(p.place_id)!);
   }
   let newIds: string[] = [];
   if (fresh.length) {
     const ins = await supabase
       .from("prospects")
-      .insert(fresh.map((p) => ({ ...p, site_source: p.website ? ("google" as const) : null, search_id: search.id, owner_id: user.id })))
+      .insert(fresh.map((p) => ({ ...p, search_id: search.id, owner_id: user.id })))
       .select("id");
     if (ins.error) return fromDbError(ins.error) as ActionResult<never>;
     newIds = (ins.data ?? []).map((r) => r.id);
@@ -133,58 +98,9 @@ export async function analyzePendingAction(): Promise<ActionResult<{ analyzed: n
 export async function reanalyzeAction(id: string): Promise<ActionResult> {
   await requireRole([...EDITORS]);
   const supabase = await createClient();
-  await analyzeMany(supabase, [z.guid().parse(id)], 25_000);
+  await analyzeMany(supabase, [z.guid().parse(id)], 20_000);
   revalidatePath(PATH);
   return { ok: true, message: "Sito analizzato di nuovo" };
-}
-
-/** Riprova a trovare il sito dal nome */
-export async function guessSiteAction(id: string): Promise<ActionResult> {
-  await requireRole([...EDITORS]);
-  const supabase = await createClient();
-  const pid = z.guid().parse(id);
-  await analyzeMany(supabase, [pid], 30_000, true);
-  const { data } = await supabase.from("prospects").select("website, site_source").eq("id", pid).single();
-  revalidatePath(PATH);
-  return data?.site_source === "trovato" ? { ok: true, message: "Sito trovato e analizzato" } : { ok: false, error: "Non l'ho trovato: se lo conosci, inseriscilo a mano" };
-}
-
-/** Sito inserito a mano (vuoto = lo tolgo e torna "da verificare") */
-export async function setWebsiteAction(id: string, url: string): Promise<ActionResult> {
-  await requireRole([...EDITORS]);
-  const pid = z.guid().parse(id);
-  let v = url.trim();
-  if (v && !/^https?:\/\//i.test(v)) v = `https://${v}`;
-  if (v) {
-    try {
-      const u = new URL(v);
-      if (!u.hostname.includes(".")) throw new Error();
-      v = u.toString();
-    } catch {
-      return { ok: false, error: "Indirizzo del sito non valido" };
-    }
-  }
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("prospects")
-    .update(v ? { website: v, site_source: "manuale" } : { website: null, site_source: null, site: null })
-    .eq("id", pid);
-  if (error) return fromDbError(error);
-  await analyzeMany(supabase, [pid], 25_000);
-  revalidatePath(PATH);
-  return { ok: true, message: v ? "Sito salvato e analizzato" : "Sito tolto" };
-}
-
-/** Confermo a mano che l'azienda non ha un sito (o annullo la conferma) */
-export async function confirmNoSiteAction(id: string, none: boolean): Promise<ActionResult> {
-  await requireRole([...EDITORS]);
-  const pid = z.guid().parse(id);
-  const supabase = await createClient();
-  const { error } = await supabase.from("prospects").update({ site_source: none ? "nessuno" : null }).eq("id", pid).is("website", null);
-  if (error) return fromDbError(error);
-  await analyzeMany(supabase, [pid], 15_000);
-  revalidatePath(PATH);
-  return { ok: true, message: none ? "Segnata come senza sito" : "Conferma tolta" };
 }
 
 export async function generateMessagesAction(id: string): Promise<ActionResult> {
@@ -325,9 +241,9 @@ export async function refreshStaleProspects() {
   await requireRole([...EDITORS]);
   const supabase = await createClient();
   const limit = new Date(Date.now() - 25 * 864e5).toISOString();
-  const { data } = await supabase.from("prospects").select("id, place_id, site_source").neq("status", "scartato").lt("google_fetched_at", limit).limit(20);
+  const { data } = await supabase.from("prospects").select("id, place_id").neq("status", "scartato").lt("google_fetched_at", limit).limit(20);
   for (const r of data ?? []) {
     const p = await getPlace(r.place_id).catch(() => null);
-    if (p) await supabase.from("prospects").update(googlePatch(p, r)).eq("id", r.id);
+    if (p) await supabase.from("prospects").update({ ...p, google_fetched_at: new Date().toISOString() }).eq("id", r.id);
   }
 }

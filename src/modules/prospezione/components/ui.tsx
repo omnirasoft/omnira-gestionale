@@ -33,54 +33,21 @@ export function ScorePill({ score }: { score: number | null }) {
   );
 }
 
-export type TagTone = "bad" | "warn" | "info" | "ok";
-
-export const TAG_CLASS: Record<TagTone, string> = {
-  bad: "bg-destructive/10 text-destructive",
-  warn: "bg-warning/25 text-sales-ink",
-  info: "bg-primary/10 text-primary",
-  ok: "bg-success/12 text-success",
-};
-
-/** Da dove viene il sito (o perché non c'è): la prima etichetta di ogni azienda */
-export function siteSourceOf(p: Pick<ProspectItem, "website" | "site_source" | "site_guessed_at">): { key: SiteFilter; label: string; tone: TagTone; hint: string } {
-  if (p.website) {
-    if (p.site_source === "trovato") return { key: "trovato", label: "Sito trovato da noi", tone: "info", hint: "Google non lo indica: l'abbiamo trovato dal nome e la pagina riporta nome e città o telefono" };
-    if (p.site_source === "manuale") return { key: "manuale", label: "Sito inserito a mano", tone: "info", hint: "Indirizzo inserito da voi" };
-    return { key: "google", label: "Sito su Google", tone: "ok", hint: "Indicato nella scheda Google dell'azienda" };
-  }
-  if (p.site_source === "nessuno") return { key: "nessuno", label: "Senza sito (verificato)", tone: "bad", hint: "Avete confermato che non ha un sito" };
-  if (p.site_guessed_at) return { key: "da_verificare", label: "Nessun sito trovato", tone: "warn", hint: "Non è su Google e non l'abbiamo trovato dal nome: potrebbe comunque averlo, verificate" };
-  return { key: "da_verificare", label: "Nessun sito su Google", tone: "warn", hint: "Google non indica un sito: ancora da cercare" };
-}
-
-export type SiteFilter = "google" | "trovato" | "manuale" | "nessuno" | "da_verificare";
-
-export const SITE_FILTERS: { value: SiteFilter | ""; label: string }[] = [
-  { value: "", label: "Tutti i siti" },
-  { value: "nessuno", label: "Senza sito (verificato)" },
-  { value: "da_verificare", label: "Sito da verificare" },
-  { value: "trovato", label: "Sito trovato da noi" },
-  { value: "manuale", label: "Sito inserito a mano" },
-  { value: "google", label: "Sito su Google" },
-];
-
 export function tagsOf(p: ProspectItem) {
   const site = p.site as SiteCheck | null;
-  const t: { label: string; tone: TagTone; hint?: string }[] = [];
-  if (p.business_status && p.business_status !== "OPERATIONAL") t.push({ label: "Chiusa", tone: "bad" });
-  const src = siteSourceOf(p);
-  t.push({ label: src.label, tone: src.tone, hint: src.hint });
-  if (p.website && site) {
-    if (!site.reachable) t.push({ label: "Sito rotto", tone: "bad" });
+  const t: { label: string; bad: boolean }[] = [];
+  if (p.business_status && p.business_status !== "OPERATIONAL") t.push({ label: "Chiusa", bad: true });
+  if (!p.website) t.push({ label: "Senza sito su Google Business", bad: true });
+  else if (site) {
+    if (!site.reachable) t.push({ label: "Sito rotto", bad: true });
     else {
-      if (!site.mobile) t.push({ label: "Non mobile", tone: "bad" });
-      if (!site.https) t.push({ label: "Non sicuro", tone: "bad" });
-      if (site.copyrightYear && site.copyrightYear <= new Date().getFullYear() - 3) t.push({ label: `Fermo dal ${site.copyrightYear}`, tone: "bad" });
-      if (site.builder) t.push({ label: site.builder, tone: /Wix|Jimdo|GoDaddy|Italiaonline/.test(site.builder) ? "bad" : "ok" });
-      else if (site.cms) t.push({ label: site.cms, tone: "ok" });
-      if (site.ecommerce) t.push({ label: "E-commerce", tone: "ok" });
-      if (site.booking) t.push({ label: "Prenotazioni", tone: "ok" });
+      if (!site.mobile) t.push({ label: "Non mobile", bad: true });
+      if (!site.https) t.push({ label: "Non sicuro", bad: true });
+      if (site.copyrightYear && site.copyrightYear <= new Date().getFullYear() - 3) t.push({ label: `Fermo dal ${site.copyrightYear}`, bad: true });
+      if (site.builder) t.push({ label: site.builder, bad: /Wix|Jimdo|GoDaddy|Italiaonline/.test(site.builder) });
+      else if (site.cms) t.push({ label: site.cms, bad: false });
+      if (site.ecommerce) t.push({ label: "E-commerce", bad: false });
+      if (site.booking) t.push({ label: "Prenotazioni", bad: false });
     }
   }
   return t;

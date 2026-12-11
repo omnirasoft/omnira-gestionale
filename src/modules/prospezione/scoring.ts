@@ -10,7 +10,7 @@ export type Scored = { score: number; reasons: string[]; tags: string[] };
  * Quanto è promettente un'azienda per Omnira Soft (1 = poco, 5 = molto) e perché.
  * Più problemi visibili ha la sua presenza online, più è probabile che le serva una mano.
  */
-export function scoreProspect(p: { category?: string | null; rating?: number | null; reviews?: number | null; website?: string | null; business_status?: string | null; site_source?: string | null; site_guessed_at?: string | null }, site: SiteCheck | null, year = new Date().getFullYear()): Scored {
+export function scoreProspect(p: { category?: string | null; rating?: number | null; reviews?: number | null; website?: string | null; business_status?: string | null }, site: SiteCheck | null, year = new Date().getFullYear()): Scored {
   const reasons: string[] = [];
   const tags: string[] = [];
   let pts = 0;
@@ -19,19 +19,10 @@ export function scoreProspect(p: { category?: string | null; rating?: number | n
   if (p.business_status && p.business_status !== "OPERATIONAL") {
     return { score: 1, reasons: ["Su Google risulta chiusa o sospesa"], tags: ["Chiusa"] };
   }
-  if (!p.website && p.site_source === "nessuno") {
+  if (!p.website) {
     pts += 5;
-    reasons.push("Non ha un sito (verificato): online c'è solo la scheda Google");
-    tags.push("Senza sito");
-  } else if (!p.website) {
-    // Google non lo indica, ma potrebbe averlo lo stesso: non lo diamo per certo finché non è verificato
-    pts += 3;
-    reasons.push(
-      p.site_guessed_at
-        ? "Su Google non c'è un sito e non l'abbiamo trovato dal nome: verifica prima di proporlo"
-        : "Su Google non c'è un sito: da verificare",
-    );
-    tags.push(p.site_guessed_at ? "Nessun sito trovato" : "Nessun sito su Google");
+    reasons.push("Senza sito su Google Business: nella scheda Google non è indicato un sito");
+    tags.push("Senza sito su Google Business");
   } else if (site && !site.reachable) {
     pts += 4;
     reasons.push(`Il sito non funziona (${(site.error ?? "non raggiungibile").toLowerCase()})`);
