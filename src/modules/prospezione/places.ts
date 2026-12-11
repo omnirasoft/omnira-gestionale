@@ -36,7 +36,7 @@ type ApiPlace = {
   id: string;
   displayName?: { text: string };
   formattedAddress?: string;
-  addressComponents?: { longText: string; shortText: string; types: string[] }[];
+  addressComponents?: { longText?: string; shortText?: string; types?: string[] }[];
   nationalPhoneNumber?: string;
   websiteUri?: string;
   googleMapsUri?: string;
@@ -68,7 +68,7 @@ export function placeQuery(sector: string, area: string) {
 }
 
 export function toPlace(p: ApiPlace): Place {
-  const comp = (t: string) => p.addressComponents?.find((c) => c.types.includes(t));
+  const comp = (t: string) => p.addressComponents?.find((c) => c.types?.includes(t));
   return {
     place_id: p.id,
     name: p.displayName?.text ?? "Senza nome",
