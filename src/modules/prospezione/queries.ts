@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { placesConfigured } from "./places";
 
 const LIST =
-  "id, search_id, place_id, name, category, address, city, phone, website, maps_url, rating, reviews, business_status, site, site_checked_at, score, reasons, status, messages, messages_at, channel, contacted_at, followup_on, lead_id, owner_id, notes, created_at, updated_at, owner:profiles!prospects_owner_id_fkey(id, full_name)";
+  "id, search_id, place_id, name, category, address, city, phone, website, email, maps_url, rating, reviews, business_status, site, site_checked_at, score, reasons, status, messages, messages_at, channel, contacted_at, followup_on, lead_id, owner_id, notes, created_at, updated_at, owner:profiles!prospects_owner_id_fkey(id, full_name)";
 
 export async function listProspects() {
   const supabase = await createClient();
@@ -22,4 +22,17 @@ export type SearchItem = Awaited<ReturnType<typeof listSearches>>[number];
 
 export function prospectingConfig() {
   return { places: placesConfigured(), ai: !!process.env.ANTHROPIC_API_KEY && process.env.PROSPECTING_AI === "true" };
+}
+
+export async function getProspect(id: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("prospects").select(LIST).eq("id", id).maybeSingle();
+  return data;
+}
+
+/** Indirizzo da usare come mittente nelle email (Impostazioni → Azienda), altrimenti info@omnirasoft.it */
+export async function senderInfo() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("company_settings").select("email, legal_name, phone").eq("id", 1).maybeSingle();
+  return { email: data?.email || "info@omnirasoft.it", company: data?.legal_name || "Omnira Soft", phone: data?.phone ?? null };
 }

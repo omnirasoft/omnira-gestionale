@@ -7,7 +7,7 @@ import { type ActionResult, fromDbError } from "@/lib/action-result";
 import type { Json, ProspectStatus } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { generateMessages } from "./messages";
-import { PlacesError, searchPlaces } from "./places";
+import { PlacesError, getPlace, searchPlaces } from "./places";
 import { scoreProspect } from "./scoring";
 import { type SiteCheck, checkSite } from "./site-check";
 
@@ -17,7 +17,7 @@ const PATH = "/prospezione";
 /** Analizza i siti in parallelo (6 alla volta) entro un tempo massimo, così la richiesta non scade */
 async function analyzeMany(supabase: Awaited<ReturnType<typeof createClient>>, ids: string[], budgetMs: number) {
   const deadline = Date.now() + budgetMs;
-  const { data: rows } = await supabase.from("prospects").select("id, website, category, rating, reviews, business_status").in("id", ids);
+  const { data: rows } = await supabase.from("prospects").select("id, website, email, category, rating, reviews, business_status").in("id", ids);
   const queue = [...(rows ?? [])];
   let done = 0;
   async function worker() {
@@ -27,7 +27,7 @@ async function analyzeMany(supabase: Awaited<ReturnType<typeof createClient>>, i
       const s = scoreProspect(p, site);
       await supabase
         .from("prospects")
-        .update({ site: site as unknown as Json, site_checked_at: new Date().toISOString(), score: s.score, reasons: s.reasons })
+        .update({ site: site as unknown as Json, site_checked_at: new Date().toISOString(), score: s.score, reasons: s.reasons, ...(!p.email && site?.emails[0] ? { email: site.emails[0] } : {}) })
         .eq("id", p.id);
       done++;
     }
@@ -170,7 +170,7 @@ export async function markContactedAction(id: string, input: { channel: keyof ty
         title: p.name,
         company_name: p.name,
         phone: p.phone,
-        email: site?.emails?.[0] ?? null,
+        email: p.email ?? site?.emails?.[0] ?? null,
         source: "prospezione",
         stage: "nuovo",
         owner_id: user.id,
@@ -210,4 +210,40 @@ export async function deleteProspectsAction(ids: string[]): Promise<ActionResult
   if (error) return fromDbError(error);
   revalidatePath(PATH);
   return { ok: true, message: list.length > 1 ? `${list.length} aziende eliminate` : "Azienda eliminata" };
+}
+
+export async function setEmailAction(id: string, email: string): Promise<ActionResult> {
+  await requireRole([...EDITORS]);
+  const v = email.trim();
+  if (v && !z.email().safeParse(v).success) return { ok: false, error: "Email non valida" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("prospects").update({ email: v || null }).eq("id", z.guid().parse(id));
+  if (error) return fromDbError(error);
+  revalidatePath(PATH);
+  return { ok: true, message: "Email salvata" };
+}
+
+/** Dopo un'email a più aziende: le segna tutte come contattate (e diventano lead) */
+export async function markManyContactedAction(ids: string[], followupDays: number): Promise<ActionResult> {
+  await requireRole([...EDITORS]);
+  const list = z.array(z.guid()).min(1).max(200).parse(ids);
+  let ok = 0;
+  for (const id of list) {
+    const r = await markContactedAction(id, { channel: "email", followupDays });
+    if (r.ok) ok++;
+  }
+  revalidatePath(PATH);
+  return { ok: true, message: `${ok} aziende segnate come contattate` };
+}
+
+/** Rilegge da Google le aziende tenute da più di 25 giorni (al massimo 20 per volta) */
+export async function refreshStaleProspects() {
+  await requireRole([...EDITORS]);
+  const supabase = await createClient();
+  const limit = new Date(Date.now() - 25 * 864e5).toISOString();
+  const { data } = await supabase.from("prospects").select("id, place_id").neq("status", "scartato").lt("google_fetched_at", limit).limit(20);
+  for (const r of data ?? []) {
+    const p = await getPlace(r.place_id).catch(() => null);
+    if (p) await supabase.from("prospects").update({ ...p, google_fetched_at: new Date().toISOString() }).eq("id", r.id);
+  }
 }

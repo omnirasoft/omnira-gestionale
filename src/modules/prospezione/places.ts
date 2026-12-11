@@ -94,3 +94,16 @@ export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
   }
   return out.slice(0, max);
 }
+
+/** Rilegge un'azienda già trovata (per tenere aggiornati i dati di Google oltre i 30 giorni) */
+export async function getPlace(placeId: string): Promise<Place | null> {
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (!key) return null;
+  const res = await fetch(`${process.env.GOOGLE_PLACES_BASE_URL ?? "https://places.googleapis.com"}/v1/places/${encodeURIComponent(placeId)}?languageCode=it&regionCode=IT`, {
+    headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS.replace(/places\./g, "").replace(",nextPageToken", "") },
+    signal: AbortSignal.timeout(10000),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  return toPlace((await res.json()) as ApiPlace);
+}
