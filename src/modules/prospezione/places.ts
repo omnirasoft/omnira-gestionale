@@ -84,6 +84,27 @@ export function toPlace(p: ApiPlace): Place {
   };
 }
 
+/** Una chiamata a Google, ripetuta una volta se la rete o Google non rispondono */
+async function callSearch(key: string, body: object) {
+  let last: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await fetch(`${process.env.GOOGLE_PLACES_BASE_URL ?? "https://places.googleapis.com"}/v1/places:searchText`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(20000),
+        cache: "no-store",
+      });
+    } catch (e) {
+      last = e;
+      console.error("[prospezione] chiamata a Google Places non riuscita", attempt + 1, e);
+    }
+  }
+  const timeout = last instanceof Error && /timeout|abort/i.test(`${last.name} ${last.message}`);
+  throw new PlacesError(timeout ? "Google non ha risposto in tempo: riprova tra poco" : "Non riesco a raggiungere Google: riprova tra poco");
+}
+
 /** Fino a `max` risultati (Google ne dà 20 per pagina, al massimo 60) */
 export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
   const key = process.env.GOOGLE_PLACES_API_KEY;
@@ -91,17 +112,21 @@ export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
   const out: Place[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < 3 && out.length < max; page++) {
-    const res = await fetch(`${process.env.GOOGLE_PLACES_BASE_URL ?? "https://places.googleapis.com"}/v1/places:searchText`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
-      body: JSON.stringify({ textQuery: query, languageCode: "it", regionCode: "IT", pageSize: 20, ...(pageToken ? { pageToken } : {}) }),
-      signal: AbortSignal.timeout(15000),
-      cache: "no-store",
-    });
+    let res: Response;
+    try {
+      res = await callSearch(key, { textQuery: query, languageCode: "it", regionCode: "IT", pageSize: 20, ...(pageToken ? { pageToken } : {}) });
+    } catch (e) {
+      // le pagine successive alla prima sono un di più: se falliscono tengo quello che ho già
+      if (page > 0) break;
+      throw e;
+    }
     const data = (await res.json().catch(() => ({}))) as { places?: ApiPlace[]; nextPageToken?: string; error?: { message?: string; status?: string } };
     if (!res.ok) {
       const msg = data.error?.message ?? `errore ${res.status}`;
+      console.error("[prospezione] Google Places ha risposto con un errore", res.status, msg);
+      if (page > 0) break;
       if (res.status === 403 || /API key|not been used|disabled/i.test(msg)) throw new PlacesError(`Google rifiuta la chiave: controlla che la "Places API (New)" sia attiva e la fatturazione impostata (${msg})`);
+      if (res.status === 429) throw new PlacesError("Troppe ricerche in poco tempo: Google chiede di aspettare un minuto");
       throw new PlacesError(`Google Places: ${msg}`);
     }
     out.push(...(data.places ?? []).filter(isBusiness).map(toPlace));

@@ -51,6 +51,7 @@ export async function runSearchAction(input: z.input<typeof searchSchema>): Prom
   try {
     places = await searchPlaces(placeQuery(sector, area), max);
   } catch (e) {
+    if (!(e instanceof PlacesError)) console.error("[prospezione] ricerca non riuscita", e);
     return { ok: false, error: e instanceof PlacesError ? e.message : "Ricerca non riuscita: riprova tra poco" };
   }
   const supabase = await createClient();
@@ -68,7 +69,8 @@ export async function runSearchAction(input: z.input<typeof searchSchema>): Prom
   if (fresh.length) {
     const ins = await supabase
       .from("prospects")
-      .insert(fresh.map((p) => ({ ...p, search_id: search.id, owner_id: user.id })))
+      // se un collega sta cercando la stessa zona nello stesso momento, le aziende già salvate da lui si saltano
+      .upsert(fresh.map((p) => ({ ...p, search_id: search.id, owner_id: user.id })), { onConflict: "place_id", ignoreDuplicates: true })
       .select("id");
     if (ins.error) return fromDbError(ins.error) as ActionResult<never>;
     newIds = (ins.data ?? []).map((r) => r.id);
