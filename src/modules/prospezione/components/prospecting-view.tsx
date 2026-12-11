@@ -17,7 +17,7 @@ import { analyzePendingAction, deleteProspectsAction, markManyContactedAction, r
 import { CATEGORIES } from "../categories";
 import { gmailUrl, groupDraft, mailtoUrl } from "../mail";
 import type { ProspectItem, SearchItem } from "../queries";
-import { STATUS, ScorePill, tagsOf } from "./ui";
+import { SITE_FILTERS, STATUS, ScorePill, type SiteFilter, TAG_CLASS, siteSourceOf, tagsOf } from "./ui";
 
 const TABS: { v: ProspectStatus | "tutti"; label: string }[] = [
   { v: "da_valutare", label: "Da valutare" },
@@ -55,7 +55,7 @@ export function ProspectingView({
   const [searchId, setSearchId] = React.useState("");
   const [lastSearch, setLastSearch] = React.useState<string | null>(null);
   const [minScore, setMinScore] = React.useState(0);
-  const [noSite, setNoSite] = React.useState(false);
+  const [siteFilter, setSiteFilter] = React.useState<SiteFilter | "">("");
   const [withEmail, setWithEmail] = React.useState(false);
   const [q, setQ] = React.useState("");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
@@ -70,7 +70,7 @@ export function ProspectingView({
         (tab === "tutti" || p.status === tab) &&
         (!searchId || p.search_id === searchId) &&
         (!minScore || (p.score ?? 0) >= minScore) &&
-        (!noSite || !p.website) &&
+        (!siteFilter || siteSourceOf(p).key === siteFilter) &&
         (!withEmail || !!p.email) &&
         (!q.trim() || `${p.name} ${p.category ?? ""} ${p.city ?? ""} ${p.address ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())),
     )
@@ -145,9 +145,13 @@ export function ProspectingView({
           <option value={4}>Interesse 4+</option>
           <option value={5}>Solo 5</option>
         </select>
-        <label className="flex items-center gap-1.5 text-[13px]">
-          <input type="checkbox" checked={noSite} onChange={(e) => setNoSite(e.target.checked)} className="size-4" /> Senza sito
-        </label>
+        <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value as SiteFilter | "")} aria-label="Sito" className="h-8 rounded-md border bg-card px-2 text-[13px]">
+          {SITE_FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
         <label className="flex items-center gap-1.5 text-[13px]">
           <input type="checkbox" checked={withEmail} onChange={(e) => setWithEmail(e.target.checked)} className="size-4" /> Con email
         </label>
@@ -230,7 +234,7 @@ export function ProspectingView({
                       </span>
                       <span className="flex flex-wrap gap-1">
                         {tagsOf(p).map((t) => (
-                          <span key={t.label} className={cn("rounded px-1.5 py-px text-[10.5px] font-semibold", t.bad ? "bg-destructive/10 text-destructive" : "bg-success/12 text-success")}>
+                          <span key={t.label} title={t.hint} className={cn("rounded px-1.5 py-px text-[10.5px] font-semibold", TAG_CLASS[t.tone])}>
                             {t.label}
                           </span>
                         ))}

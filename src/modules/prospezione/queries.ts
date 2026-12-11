@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { placesConfigured } from "./places";
 
 const LIST =
-  "id, search_id, place_id, name, category, address, city, phone, website, email, maps_url, rating, reviews, business_status, site, site_checked_at, score, reasons, status, messages, messages_at, channel, contacted_at, followup_on, lead_id, owner_id, notes, created_at, updated_at, owner:profiles!prospects_owner_id_fkey(id, full_name)";
+  "id, search_id, place_id, name, category, address, city, phone, website, site_source, site_guessed_at, email, maps_url, rating, reviews, business_status, site, site_checked_at, score, reasons, status, messages, messages_at, channel, contacted_at, followup_on, lead_id, owner_id, notes, created_at, updated_at, owner:profiles!prospects_owner_id_fkey(id, full_name)";
 
 export async function listProspects() {
   const supabase = await createClient();

@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, Globe, Loader2, Mail, MapPin, Phone, RefreshCw, Send, Sparkles, Star, UserSearch } from "lucide-react";
+import { Check, ExternalLink, Globe, Loader2, Mail, MapPin, Phone, RefreshCw, Search, Send, Sparkles, Star, UserSearch } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,11 +11,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProspectStatus } from "@/lib/database.types";
 import { cn, formatDate } from "@/lib/utils";
-import { generateMessagesAction, markContactedAction, reanalyzeAction, saveNotesAction, setEmailAction, setStatusAction } from "../actions";
+import { confirmNoSiteAction, generateMessagesAction, guessSiteAction, markContactedAction, reanalyzeAction, saveNotesAction, setEmailAction, setStatusAction, setWebsiteAction } from "../actions";
 import { gmailUrl, mailtoUrl } from "../mail";
 import type { ProspectItem } from "../queries";
 import type { SiteCheck } from "../site-check";
-import { Check2, CopyButton, STATUS, ScorePill, tagsOf } from "./ui";
+import { Check2, CopyButton, STATUS, ScorePill, TAG_CLASS, siteSourceOf, tagsOf } from "./ui";
 
 type Msgs = { telefono: string; linkedin: string; email: { oggetto: string; testo: string }; ai: boolean };
 
@@ -27,6 +27,8 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
   const [subject, setSubject] = React.useState(msgs?.email.oggetto ?? "");
   const [body, setBody] = React.useState(msgs?.email.testo ?? "");
   const [email, setEmail] = React.useState(p.email ?? "");
+  const [siteUrl, setSiteUrl] = React.useState(p.website ?? "");
+  const src = siteSourceOf(p);
   const [channel, setChannel] = React.useState<"telefono" | "linkedin" | "email" | "di_persona">(p.email ? "email" : p.phone ? "telefono" : "email");
   const [outcome, setOutcome] = React.useState("");
   const [days, setDays] = React.useState(6);
@@ -74,7 +76,7 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
             )}
             <div className="mt-2 flex flex-wrap gap-1">
               {tagsOf(p).map((t) => (
-                <span key={t.label} className={cn("rounded px-1.5 py-px text-[11px] font-semibold", t.bad ? "bg-destructive/10 text-destructive" : "bg-success/12 text-success")}>
+                <span key={t.label} title={t.hint} className={cn("rounded px-1.5 py-px text-[11px] font-semibold", TAG_CLASS[t.tone])}>
                   {t.label}
                 </span>
               ))}
@@ -88,14 +90,16 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
             <a href={p.website} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs hover:border-primary/50">
               <Globe className="size-5 shrink-0 text-primary" />
               <span className="min-w-0">
-                <span className="block text-[13px] font-semibold">Sito</span>
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold">
+                  Sito <span className={cn("rounded px-1.5 py-px text-[10.5px]", TAG_CLASS[src.tone])}>{src.label}</span>
+                </span>
                 <span className="block truncate text-[12px] text-muted-foreground">{p.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
               </span>
               <ExternalLink className="ml-auto size-4 text-muted-foreground" />
             </a>
           ) : (
             <div className="flex items-center gap-3 rounded-xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
-              <Globe className="size-5" /> Nessun sito su Google
+              <Globe className="size-5" /> {src.label}
             </div>
           )}
           {p.phone && (
@@ -281,9 +285,50 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
               </Button>
             )}
           </div>
-          {!p.website ? (
-            <p className="text-[13px] text-muted-foreground">Nessun sito indicato su Google.</p>
-          ) : !site ? (
+          <p className="mb-2 text-[12px] text-muted-foreground">
+            <span className={cn("mr-1.5 rounded px-1.5 py-px text-[10.5px] font-semibold", TAG_CLASS[src.tone])}>{src.label}</span>
+            {src.hint}
+          </p>
+          {canEdit && (
+            <div className="mb-3 flex flex-col gap-2">
+              <form
+                className="flex gap-1.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(() => setWebsiteAction(p.id, siteUrl));
+                }}
+              >
+                <Input id="pr-site" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} placeholder="Indirizzo del sito, se lo conosci" aria-label="Sito" className="h-8 min-w-0 flex-1 text-[13px]" />
+                {siteUrl.trim() !== (p.website ?? "") && (
+                  <Button size="sm" type="submit" disabled={pending}>
+                    Salva
+                  </Button>
+                )}
+              </form>
+              {!p.website && (
+                <div className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => guessSiteAction(p.id))}>
+                    {pending ? <Loader2 className="animate-spin" /> : <Search />} Cerca il sito dal nome
+                  </Button>
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={`https://www.google.com/search?q=${encodeURIComponent(`${p.name} ${p.city ?? ""}`.trim())}`} target="_blank" rel="noreferrer">
+                      <ExternalLink /> Verifica su Google
+                    </a>
+                  </Button>
+                  {p.site_source === "nessuno" ? (
+                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => confirmNoSiteAction(p.id, false))}>
+                      Annulla &quot;senza sito&quot;
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => confirmNoSiteAction(p.id, true))}>
+                      <Check /> Confermo: non ha un sito
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {!p.website ? null : !site ? (
             <p className="text-[13px] text-muted-foreground">Non ancora analizzato.</p>
           ) : !site.reachable ? (
             <p className="text-[13px] text-destructive">{site.error}</p>

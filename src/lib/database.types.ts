@@ -522,6 +522,8 @@ export type ProspectRow = {
   city: string | null;
   phone: string | null;
   website: string | null;
+  site_source: "google" | "trovato" | "manuale" | "nessuno" | null;
+  site_guessed_at: string | null;
   email: string | null;
   maps_url: string | null;
   rating: number | null;
