@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, Globe, Loader2, Mail, MapPin, Phone, RefreshCw, Send, Sparkles, Star, UserSearch } from "lucide-react";
+import { BarChart3, Check, ChevronRight, ExternalLink, Globe, Loader2, Mail, MapPin, Phone, RefreshCw, Send, Sparkles, Star, UserSearch } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -81,6 +81,16 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
             </div>
           </div>
         </section>
+
+        {/* Confronto con i concorrenti */}
+        <Link href={`/prospezione/${p.id}/confronto`} className="flex items-center gap-3 rounded-xl border border-sales/50 bg-sales/10 px-4 py-3 shadow-xs hover:border-sales">
+          <BarChart3 className="size-5 shrink-0 text-sales-ink" />
+          <span className="min-w-0">
+            <span className="block text-[13px] font-semibold">Confronto con i concorrenti</span>
+            <span className="block text-[12px] text-muted-foreground">Posizione su Google Maps per le ricerche della zona e siti dei concorrenti: da mostrare al cliente</span>
+          </span>
+          <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
+        </Link>
 
         {/* Collegamenti */}
         <section className="grid gap-2 sm:grid-cols-2">

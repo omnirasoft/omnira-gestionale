@@ -284,12 +284,13 @@ function SearchBox({ configured, onDone }: { configured: boolean; onDone: (searc
   const [sector, setSector] = React.useState("");
   const [area, setArea] = React.useState("");
   const [max, setMax] = React.useState(40);
+  const [nearby, setNearby] = React.useState(false);
   const [pending, start] = React.useTransition();
   const [error, setError] = React.useState<string | null>(null);
   const run = () =>
     start(async () => {
       setError(null);
-      const r = await runSearchAction({ sector, area, max });
+      const r = await runSearchAction({ sector, area, max, nearby });
       if (!r.ok) {
         setError(r.error ?? "Errore");
         return void toast.error(r.error);
@@ -327,6 +328,10 @@ function SearchBox({ configured, onDone }: { configured: boolean; onDone: (searc
           {pending ? <Loader2 className="animate-spin" /> : <Radar />} {pending ? "Cerco e analizzo…" : "Trova aziende"}
         </Button>
       </form>
+      <label className="mt-2 flex w-fit items-center gap-1.5 text-[12.5px] text-muted-foreground">
+        <input type="checkbox" checked={nearby} onChange={(e) => setNearby(e.target.checked)} disabled={pending} className="size-3.5" />
+        Includi anche i comuni vicini (Google li mescola: es. per Spezzano della Sila anche Spezzano Piccolo)
+      </label>
       {pending && <p className="mt-2 text-[12.5px] text-muted-foreground">Cerco su Google e controllo i siti uno per uno: può volerci fino a un minuto.</p>}
       {error && <p className="mt-2 text-[12.5px] text-destructive">{error}</p>}
       {!configured && (

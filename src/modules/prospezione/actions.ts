@@ -6,8 +6,9 @@ import { requireRole } from "@/lib/auth";
 import { type ActionResult, fromDbError } from "@/lib/action-result";
 import type { Json, ProspectStatus } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { type Comparison, type Competitor, type KeywordResult, pickSite } from "./compare";
 import { generateMessages } from "./messages";
-import { PlacesError, getPlace, placeQuery, searchPlaces } from "./places";
+import { PlacesError, comuneOf, getPlace, placeQuery, searchPlaces } from "./places";
 import { scoreProspect } from "./scoring";
 import { type SiteCheck, checkSite } from "./site-check";
 
@@ -40,16 +41,18 @@ const searchSchema = z.object({
   sector: z.string().trim().min(2, "Scrivi il tipo di attività").max(120),
   area: z.string().trim().min(2, "Scrivi la zona").max(120),
   max: z.coerce.number().int().min(10).max(60).default(40),
+  nearby: z.boolean().default(false),
 });
 
 export async function runSearchAction(input: z.input<typeof searchSchema>): Promise<ActionResult<{ found: number; added: number; analyzed: number; left: number; searchId: string }>> {
   const user = await requireRole([...EDITORS]);
   const parsed = searchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi" };
-  const { sector, area, max } = parsed.data;
+  const { sector, area, max, nearby } = parsed.data;
+  const stats = { excluded: 0 };
   let places;
   try {
-    places = await searchPlaces(placeQuery(sector, area), max);
+    places = await searchPlaces(placeQuery(sector, area), max, { comune: nearby ? null : comuneOf(area), stats });
   } catch (e) {
     if (!(e instanceof PlacesError)) console.error("[prospezione] ricerca non riuscita", e);
     return { ok: false, error: e instanceof PlacesError ? e.message : "Ricerca non riuscita: riprova tra poco" };
@@ -81,7 +84,7 @@ export async function runSearchAction(input: z.input<typeof searchSchema>): Prom
   return {
     ok: true,
     data: { found: places.length, added: newIds.length, analyzed: done, left, searchId: search.id },
-    message: `${places.length} trovate, ${newIds.length} nuove${left ? ` (${left} siti ancora da analizzare)` : ""}`,
+    message: `${places.length} ${places.length === 1 ? "trovata" : "trovate"}, ${newIds.length} ${newIds.length === 1 ? "nuova" : "nuove"}${stats.excluded ? ` · ${stats.excluded} di altri comuni ${stats.excluded === 1 ? "esclusa" : "escluse"}` : ""}${left ? ` (${left} siti ancora da analizzare)` : ""}`,
   };
 }
 
@@ -248,4 +251,92 @@ export async function refreshStaleProspects() {
     const p = await getPlace(r.place_id).catch(() => null);
     if (p) await supabase.from("prospects").update({ ...p, google_fetched_at: new Date().toISOString() }).eq("id", r.id);
   }
+}
+
+const compareSchema = z.object({
+  id: z.guid(),
+  keywords: z.array(z.string().trim().min(3, "Parola chiave troppo corta").max(80)).min(1, "Scrivi almeno una parola chiave").max(4, "Al massimo 4 parole chiave"),
+});
+
+/**
+ * Confronto con i concorrenti: per ogni parola chiave una ricerca su Google Maps (1 chiamata),
+ * poi l'analisi dei siti dei concorrenti più visibili.
+ */
+export async function compareAction(input: z.input<typeof compareSchema>): Promise<ActionResult> {
+  await requireRole([...EDITORS]);
+  const parsed = compareSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi" };
+  const { id } = parsed.data;
+  const keywords = [...new Set(parsed.data.keywords.map((k) => k.replace(/\s+/g, " ")))];
+  const supabase = await createClient();
+  const { data: me } = await supabase
+    .from("prospects")
+    .select("place_id, name, category, city, rating, reviews, website, maps_url, site")
+    .eq("id", id)
+    .single();
+  if (!me) return { ok: false, error: "Azienda non trovata" };
+
+  let results: Awaited<ReturnType<typeof searchPlaces>>[];
+  try {
+    results = await Promise.all(keywords.map((k) => searchPlaces(k, 20)));
+  } catch (e) {
+    if (!(e instanceof PlacesError)) console.error("[prospezione] confronto non riuscito", e);
+    return { ok: false, error: e instanceof PlacesError ? e.message : "Confronto non riuscito: riprova tra poco" };
+  }
+
+  const kw: KeywordResult[] = keywords.map((k, i) => {
+    const ids = results[i].map((r) => r.place_id);
+    const pos = ids.indexOf(me.place_id);
+    return { keyword: k, position: pos >= 0 ? pos + 1 : null, total: ids.length, top: ids.slice(0, 5) };
+  });
+
+  // concorrenti: chi compare nelle prime 5 posizioni di almeno una parola chiave, dal più visibile
+  const byId = new Map<string, Competitor>();
+  results.forEach((list) =>
+    list.slice(0, 5).forEach((r, i) => {
+      if (r.place_id === me.place_id || (r.business_status && r.business_status !== "OPERATIONAL")) return;
+      const cur = byId.get(r.place_id);
+      if (cur) cur.best = Math.min(cur.best, i + 1);
+      else byId.set(r.place_id, { place_id: r.place_id, name: r.name, category: r.category, city: r.city, rating: r.rating, reviews: r.reviews, website: r.website, maps_url: r.maps_url, best: i + 1, site: null });
+    }),
+  );
+  const competitors = [...byId.values()].sort((a, b) => a.best - b.best || (b.reviews ?? 0) - (a.reviews ?? 0)).slice(0, 8);
+
+  // siti dei concorrenti: se li abbiamo già analizzati di recente li riuso, altrimenti li controllo ora
+  const { data: known } = await supabase
+    .from("prospects")
+    .select("place_id, site, site_checked_at")
+    .in("place_id", competitors.map((c) => c.place_id));
+  const recent = new Map((known ?? []).filter((k) => k.site && k.site_checked_at && Date.now() - Date.parse(k.site_checked_at) < 7 * 86400_000).map((k) => [k.place_id, k.site as unknown as SiteCheck]));
+  await Promise.all(
+    competitors.map(async (c) => {
+      if (!c.website) return;
+      c.site = pickSite(recent.get(c.place_id) ?? (await checkSite(c.website)));
+    }),
+  );
+
+  const comparison: Comparison = {
+    keywords: kw,
+    me: {
+      place_id: me.place_id,
+      name: me.name,
+      category: me.category,
+      city: me.city,
+      rating: me.rating,
+      reviews: me.reviews,
+      website: me.website,
+      maps_url: me.maps_url,
+      best: kw.reduce<number | null>((b, k) => (k.position && (!b || k.position < b) ? k.position : b), null),
+      site: pickSite(me.site as unknown as SiteCheck | null),
+    },
+    competitors,
+    at: new Date().toISOString(),
+  };
+  const { error } = await supabase
+    .from("prospects")
+    .update({ comparison: comparison as unknown as Json, compared_at: comparison.at })
+    .eq("id", id);
+  if (error) return fromDbError(error);
+  revalidatePath(`${PATH}/${id}`);
+  return { ok: true, message: `Confronto pronto: ${competitors.length} concorrenti, ${keywords.length} ${keywords.length === 1 ? "parola chiave" : "parole chiave"}` };
 }

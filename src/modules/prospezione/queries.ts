@@ -36,3 +36,14 @@ export async function senderInfo() {
   const { data } = await supabase.from("company_settings").select("email, legal_name, phone").eq("id", 1).maybeSingle();
   return { email: data?.email || "info@omnirasoft.it", company: data?.legal_name || "Omnira Soft", phone: data?.phone ?? null };
 }
+
+/** Dati per la pagina di confronto: l'azienda, il confronto salvato e il settore della ricerca che l'ha trovata */
+export async function getComparison(id: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("prospects")
+    .select("id, name, category, city, website, comparison, compared_at, search:prospect_searches(sector)")
+    .eq("id", id)
+    .maybeSingle();
+  return data;
+}

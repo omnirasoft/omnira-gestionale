@@ -61,6 +61,26 @@ export function isBusiness(p: ApiPlace) {
   return !(p.types ?? []).some((t) => GEO.has(t));
 }
 
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Il comune scelto dall'elenco ("Spezzano della Sila (CS)" → "Spezzano della Sila"); null se la zona è scritta a mano */
+export function comuneOf(area: string) {
+  const m = /^(.+?)\s*\(([A-Z]{2})\)\s*$/.exec(area.trim());
+  return m ? m[1] : null;
+}
+
+/** L'attività è in quel comune? Vale anche per le frazioni (es. Camigliatello Silano → Spezzano della Sila) */
+export function inComune(p: ApiPlace, comune: string) {
+  const want = norm(comune);
+  return (p.addressComponents ?? []).some((c) => (c.types?.includes("locality") || c.types?.includes("administrative_area_level_3")) && norm(c.longText ?? "") === want);
+}
+
 /** "Longobucco (CS)" → "Longobucco CS": la parentesi a Google non serve */
 export function placeQuery(sector: string, area: string) {
   const a = area.replace(/\s*\(([A-Z]{2})\)\s*$/, " $1").trim();
@@ -105,8 +125,11 @@ async function callSearch(key: string, body: object) {
   throw new PlacesError(timeout ? "Google non ha risposto in tempo: riprova tra poco" : "Non riesco a raggiungere Google: riprova tra poco");
 }
 
-/** Fino a `max` risultati (Google ne dà 20 per pagina, al massimo 60) */
-export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
+/**
+ * Fino a `max` risultati (Google ne dà 20 per pagina, al massimo 60).
+ * Con `comune` tiene solo le attività di quel comune: Google per "Spezzano della Sila" restituisce anche Spezzano Piccolo e Albanese.
+ */
+export async function searchPlaces(query: string, max = 40, opts: { comune?: string | null; stats?: { excluded: number } } = {}): Promise<Place[]> {
   const key = process.env.GOOGLE_PLACES_API_KEY;
   if (!key) throw new PlacesError("Manca la chiave GOOGLE_PLACES_API_KEY nelle variabili d'ambiente di Vercel");
   const out: Place[] = [];
@@ -129,7 +152,10 @@ export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
       if (res.status === 429) throw new PlacesError("Troppe ricerche in poco tempo: Google chiede di aspettare un minuto");
       throw new PlacesError(`Google Places: ${msg}`);
     }
-    out.push(...(data.places ?? []).filter(isBusiness).map(toPlace));
+    const biz = (data.places ?? []).filter(isBusiness);
+    const kept = opts.comune ? biz.filter((p) => inComune(p, opts.comune!)) : biz;
+    if (opts.stats) opts.stats.excluded += biz.length - kept.length;
+    out.push(...kept.map(toPlace));
     pageToken = data.nextPageToken;
     if (!pageToken) break;
   }

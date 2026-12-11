@@ -522,6 +522,8 @@ export type ProspectRow = {
   city: string | null;
   phone: string | null;
   website: string | null;
+  comparison: Json | null;
+  compared_at: string | null;
   email: string | null;
   maps_url: string | null;
   rating: number | null;
