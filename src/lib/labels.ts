@@ -43,6 +43,7 @@ export const LEAD_SOURCE: Record<LeadSource, string> = {
   referral: "Passaparola",
   social: "Social",
   evento: "Evento",
+  prospezione: "Prospezione",
   altro: "Altro",
 };
 

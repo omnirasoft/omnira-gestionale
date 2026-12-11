@@ -7,7 +7,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type AppRole = "admin" | "project_manager" | "team" | "amministrazione" | "commerciale";
 export type ClientStatus = "prospect" | "attivo" | "inattivo";
 export type LeadStage = "nuovo" | "call" | "analisi" | "preventivo" | "vinto" | "perso";
-export type LeadSource = "sito" | "form" | "chatbot" | "whatsapp" | "referral" | "social" | "evento" | "altro";
+export type LeadSource = "sito" | "form" | "chatbot" | "whatsapp" | "referral" | "social" | "evento" | "prospezione" | "altro";
 export type ActivityType = "nota" | "chiamata" | "email" | "riunione" | "promemoria";
 export type ProjectType = "sito" | "ecommerce" | "software" | "app" | "gestionale" | "automazione_ai" | "seo" | "altro";
 export type ProjectStatus = "pianificato" | "attivo" | "in_pausa" | "completato" | "annullato";
@@ -511,6 +511,47 @@ export type AiPromptVersionRow = {
   created_by: string | null;
   created_at: string;
 };
+export type ProspectStatus = "da_valutare" | "da_contattare" | "contattato" | "interessato" | "non_interessato" | "scartato";
+export type ProspectRow = {
+  id: string;
+  search_id: string | null;
+  place_id: string;
+  name: string;
+  category: string | null;
+  address: string | null;
+  city: string | null;
+  phone: string | null;
+  website: string | null;
+  maps_url: string | null;
+  rating: number | null;
+  reviews: number | null;
+  business_status: string | null;
+  site: Json | null;
+  site_checked_at: string | null;
+  score: number | null;
+  reasons: string[];
+  status: ProspectStatus;
+  messages: Json | null;
+  messages_at: string | null;
+  channel: "telefono" | "linkedin" | "email" | "di_persona" | null;
+  contacted_at: string | null;
+  followup_on: string | null;
+  lead_id: string | null;
+  owner_id: string | null;
+  notes: string | null;
+  google_fetched_at: string;
+  created_at: string;
+  updated_at: string;
+};
+export type ProspectSearchRow = {
+  id: string;
+  sector: string;
+  area: string;
+  found: number;
+  added: number;
+  created_by: string | null;
+  created_at: string;
+};
 export type InvoiceStatus = "bozza" | "in_invio" | "inviata" | "consegnata" | "non_consegnata" | "scartata" | "errore";
 export type InvoiceDocType = "TD01" | "TD02" | "TD04" | "TD06";
 export type InvoiceRow = {
@@ -660,6 +701,22 @@ export type Database = {
           { foreignKeyName: "leads_client_id_fkey"; columns: ["client_id"]; isOneToOne: false; referencedRelation: "clients"; referencedColumns: ["id"] },
           { foreignKeyName: "leads_created_by_fkey"; columns: ["created_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
+      };
+      prospects: {
+        Row: ProspectRow;
+        Insert: InsertOf<ProspectRow, "place_id" | "name">;
+        Update: Partial<ProspectRow>;
+        Relationships: [
+          { foreignKeyName: "prospects_search_id_fkey"; columns: ["search_id"]; isOneToOne: false; referencedRelation: "prospect_searches"; referencedColumns: ["id"] },
+          { foreignKeyName: "prospects_lead_id_fkey"; columns: ["lead_id"]; isOneToOne: false; referencedRelation: "leads"; referencedColumns: ["id"] },
+          { foreignKeyName: "prospects_owner_id_fkey"; columns: ["owner_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
+        ];
+      };
+      prospect_searches: {
+        Row: ProspectSearchRow;
+        Insert: InsertOf<ProspectSearchRow, "sector" | "area">;
+        Update: Partial<ProspectSearchRow>;
+        Relationships: [];
       };
       invoices: {
         Row: InvoiceRow;

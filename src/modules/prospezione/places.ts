@@ -1,0 +1,96 @@
+import "server-only";
+
+/** Ricerca aziende tramite la Places API (New) di Google: solo campi base, niente foto né recensioni */
+
+export type Place = {
+  place_id: string;
+  name: string;
+  category: string | null;
+  address: string | null;
+  city: string | null;
+  phone: string | null;
+  website: string | null;
+  maps_url: string | null;
+  rating: number | null;
+  reviews: number | null;
+  business_status: string | null;
+};
+
+const FIELDS = [
+  "places.id",
+  "places.displayName",
+  "places.formattedAddress",
+  "places.addressComponents",
+  "places.nationalPhoneNumber",
+  "places.websiteUri",
+  "places.googleMapsUri",
+  "places.rating",
+  "places.userRatingCount",
+  "places.businessStatus",
+  "places.primaryTypeDisplayName",
+  "nextPageToken",
+].join(",");
+
+type ApiPlace = {
+  id: string;
+  displayName?: { text: string };
+  formattedAddress?: string;
+  addressComponents?: { longText: string; shortText: string; types: string[] }[];
+  nationalPhoneNumber?: string;
+  websiteUri?: string;
+  googleMapsUri?: string;
+  rating?: number;
+  userRatingCount?: number;
+  businessStatus?: string;
+  primaryTypeDisplayName?: { text: string };
+};
+
+export class PlacesError extends Error {}
+
+export function placesConfigured() {
+  return !!process.env.GOOGLE_PLACES_API_KEY;
+}
+
+export function toPlace(p: ApiPlace): Place {
+  const comp = (t: string) => p.addressComponents?.find((c) => c.types.includes(t));
+  return {
+    place_id: p.id,
+    name: p.displayName?.text ?? "Senza nome",
+    category: p.primaryTypeDisplayName?.text ?? null,
+    address: p.formattedAddress ?? null,
+    city: comp("locality")?.longText ?? comp("administrative_area_level_3")?.longText ?? null,
+    phone: p.nationalPhoneNumber ?? null,
+    website: p.websiteUri ?? null,
+    maps_url: p.googleMapsUri ?? null,
+    rating: p.rating ?? null,
+    reviews: p.userRatingCount ?? null,
+    business_status: p.businessStatus ?? null,
+  };
+}
+
+/** Fino a `max` risultati (Google ne dà 20 per pagina, al massimo 60) */
+export async function searchPlaces(query: string, max = 40): Promise<Place[]> {
+  const key = process.env.GOOGLE_PLACES_API_KEY;
+  if (!key) throw new PlacesError("Manca la chiave GOOGLE_PLACES_API_KEY nelle variabili d'ambiente di Vercel");
+  const out: Place[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 3 && out.length < max; page++) {
+    const res = await fetch(`${process.env.GOOGLE_PLACES_BASE_URL ?? "https://places.googleapis.com"}/v1/places:searchText`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS },
+      body: JSON.stringify({ textQuery: query, languageCode: "it", regionCode: "IT", pageSize: 20, ...(pageToken ? { pageToken } : {}) }),
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+    });
+    const data = (await res.json().catch(() => ({}))) as { places?: ApiPlace[]; nextPageToken?: string; error?: { message?: string; status?: string } };
+    if (!res.ok) {
+      const msg = data.error?.message ?? `errore ${res.status}`;
+      if (res.status === 403 || /API key|not been used|disabled/i.test(msg)) throw new PlacesError(`Google rifiuta la chiave: controlla che la "Places API (New)" sia attiva e la fatturazione impostata (${msg})`);
+      throw new PlacesError(`Google Places: ${msg}`);
+    }
+    out.push(...(data.places ?? []).map(toPlace));
+    pageToken = data.nextPageToken;
+    if (!pageToken) break;
+  }
+  return out.slice(0, max);
+}

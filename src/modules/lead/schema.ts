@@ -2,7 +2,7 @@ import { z } from "zod";
 import { euroToCents, optionalText } from "@/lib/action-result";
 
 export const STAGES = ["nuovo", "call", "analisi", "preventivo", "vinto", "perso"] as const;
-export const SOURCES = ["sito", "form", "chatbot", "whatsapp", "referral", "social", "evento", "altro"] as const;
+export const SOURCES = ["sito", "form", "chatbot", "whatsapp", "referral", "social", "evento", "prospezione", "altro"] as const;
 
 export const leadSchema = z.object({
   title: z.string().trim().min(1, "Dai un titolo al lead").max(200),
