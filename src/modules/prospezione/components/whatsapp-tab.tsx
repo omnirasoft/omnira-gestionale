@@ -156,7 +156,7 @@ export function WhatsAppTab({
         <div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
           <p className="text-[12px] text-muted-foreground">
             Il testo da cui parte ogni messaggio, salvato su questo browser. Si riempiono da soli: <code>{"{nome}"}</code> (tu), <code>{"{azienda}"}</code>, <code>{"{attività}"}</code>,{" "}
-            <code>{"{gancio}"}</code> (quello che abbiamo visto online: posizione su Google, sito mancante o non adatto al telefono…) e <code>{"{demo}"}</code> (il link, o la domanda se possiamo mandarla).
+            <code>{"{gancio}"}</code> o <code>{"{Gancio}"}</code> a inizio frase (quello che abbiamo visto online: posizione su Google, sito mancante o non adatto al telefono…) e <code>{"{demo}"}</code> (il link, o la domanda se possiamo mandarla).
           </p>
           <Textarea value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} rows={10} aria-label="Testo base WhatsApp" className="bg-background font-mono text-[12.5px]" />
           <div className="flex flex-wrap gap-2">

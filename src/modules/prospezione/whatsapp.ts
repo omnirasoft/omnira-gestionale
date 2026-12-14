@@ -37,28 +37,32 @@ export function hookFor(p: P): string {
   if (k && c) {
     const others = c.competitors.filter((x) => k.top.includes(x.place_id));
     const withSite = others.filter((x) => x.website).length;
-    const pos = k.position == null ? `${p.name} non compare tra i primi ${k.total} risultati` : `${p.name} è ${k.position}° su ${k.total}`;
-    return `cercando «${k.keyword}» su Google Maps ${pos}${others.length && withSite ? `, mentre ${withSite === others.length ? "tutti i primi" : `${withSite} dei primi ${others.length}`} concorrenti hanno un sito` : ""}`;
+    const where = k.position == null ? `non comparite tra i primi ${k.total} risultati` : `comparite al ${k.position}° posto`;
+    const rivals = others.length && withSite ? `, mentre ${withSite === others.length ? "i concorrenti che vi stanno davanti hanno tutti" : `${withSite} dei concorrenti che vi stanno davanti hanno`} un sito` : "";
+    return `cercando «${k.keyword}» su Google Maps ho visto che ${where}${rivals}`;
   }
   const s = p.site as SiteCheck | null;
-  if (!p.website) return `ho notato che la scheda Google di ${p.name} non indica un sito, quindi chi vi cerca non vede servizi, foto o prezzi fuori da Google`;
-  if (s && !s.reachable) return `ho provato ad aprire il sito di ${p.name} ma in questo momento non si apre`;
-  if (s && !s.mobile) return `ho visto che il sito di ${p.name} sul telefono non si legge bene, ed è da lì che arriva la maggior parte delle ricerche`;
-  if (s && !s.https) return `ho visto che il sito di ${p.name} non è sicuro (manca https) e il browser lo segnala ai visitatori`;
-  if (s?.copyrightYear && s.copyrightYear <= new Date().getFullYear() - 3) return `ho visto che il sito di ${p.name} sembra fermo dal ${s.copyrightYear}`;
-  return `ho dato un'occhiata alla presenza online di ${p.name} e ci sono un paio di cose che si potrebbero migliorare`;
+  if (!p.website) return `cercando ${p.name} su Google ho visto che la vostra scheda non ha un sito collegato: chi vi trova non può vedere servizi, foto o prezzi, e spesso sceglie chi glieli mostra`;
+  if (s && !s.reachable) return `ho provato ad aprire il vostro sito, ma in questo momento non si apre: chi vi cerca su Google trova una pagina che non funziona`;
+  if (s && !s.mobile) return `ho visto che il vostro sito sul telefono non si legge bene, ed è proprio da lì che arriva la maggior parte delle ricerche`;
+  if (s && !s.https) return `ho visto che il vostro sito non è sicuro (manca https) e il browser lo segnala a chi lo apre`;
+  if (s?.copyrightYear && s.copyrightYear <= new Date().getFullYear() - 3) return `ho visto che il vostro sito sembra fermo dal ${s.copyrightYear}`;
+  return `ho dato un'occhiata alla vostra presenza online e ci sono un paio di cose che si potrebbero migliorare`;
 }
 
-/** Testo base: si può cambiare e salvare; {attività}, {gancio}, {demo}, {nome}, {azienda} si riempiono da soli */
+/**
+ * Testo base: si può cambiare e salvare. Si riempiono da soli {nome}, {azienda}, {attività},
+ * {gancio} / {Gancio} (con la maiuscola) e {demo}.
+ */
 export const WA_BASE = `Buongiorno, sono {nome}, co-fondatore di {azienda}.
 
-Vi scrivo perché {gancio}.
+{Gancio}.
 
-Ho 18 anni di esperienza nel settore e oggi, grazie all'intelligenza artificiale, realizziamo siti e software con costi fino al 50% più bassi.
+Da 18 anni realizziamo siti e software per attività come la vostra. Oggi, lavorando con l'intelligenza artificiale, abbiamo ridotto i tempi di sviluppo e possiamo offrire lo stesso risultato spendendo fino alla metà.
 
 {demo}
 
-Se preferite non ricevere messaggi, basta scrivermelo.
+Se non vi interessa, basta rispondere «no grazie» e non vi scriverò più.
 
 {nome} – {azienda}`;
 
@@ -66,10 +70,11 @@ export function waText(base: string, p: P, me: { name: string; company: string }
   const g = hookFor(p);
   const url = demoUrl?.trim() ? (/^https?:\/\//i.test(demoUrl.trim()) ? demoUrl.trim() : `https://${demoUrl.trim()}`) : "";
   const demo = url
-    ? `Vi ho preparato una demo di come potrebbe essere il vostro sito: ${url}`
-    : `Vi ho preparato una demo con i vostri dati da Google: posso mandarvela qui?`;
+    ? `Vi ho preparato una demo di come potrebbe essere il vostro sito, la trovate qui:\n${url}\n\nVi piace? Se volete ne parliamo 10 minuti al telefono.`
+    : `Vi ho preparato una piccola demo di come potrebbe essere il vostro sito, con i vostri dati di Google. Ve la mando qui?`;
   return base
     .replaceAll("{attività}", p.name)
+    .replaceAll("{Gancio}", g.charAt(0).toUpperCase() + g.slice(1))
     .replaceAll("{gancio}", g)
     .replaceAll("{demo}", demo)
     .replaceAll("{nome}", me.name)
