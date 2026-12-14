@@ -58,7 +58,7 @@ export const WA_BASE = `Buongiorno, sono {nome}, co-fondatore di {azienda}.
 
 {Gancio}.
 
-Da 18 anni realizziamo siti e software per attività come la vostra. Oggi, lavorando con l'intelligenza artificiale, abbiamo ridotto i tempi di sviluppo e possiamo offrire lo stesso risultato spendendo fino alla metà.
+Da 18 anni realizziamo siti e software per attività come la vostra. Oggi, lavorando con l'intelligenza artificiale, abbiamo ridotto i tempi di sviluppo e possiamo farvi uno sconto fino al 50% rispetto ai prezzi che trovate su omnirasoft.it.
 
 {demo}
 
@@ -70,8 +70,8 @@ export function waText(base: string, p: P, me: { name: string; company: string }
   const g = hookFor(p);
   const url = demoUrl?.trim() ? (/^https?:\/\//i.test(demoUrl.trim()) ? demoUrl.trim() : `https://${demoUrl.trim()}`) : "";
   const demo = url
-    ? `Vi ho preparato una demo di come potrebbe essere il vostro sito, la trovate qui:\n${url}\n\nVi piace? Se volete ne parliamo 10 minuti al telefono.`
-    : `Vi ho preparato una piccola demo di come potrebbe essere il vostro sito, con i vostri dati di Google. Ve la mando qui?`;
+    ? `Vi ho preparato una demo di come potrebbe essere il vostro sito, la trovate qui:\n${url}\n\nSe vi piace, sono disponibile per una prima telefonata o per passare da voi: ditemi voi quando vi è più comodo.`
+    : `Vi ho preparato una piccola demo di come potrebbe essere il vostro sito, con i vostri dati di Google. Ve la mando qui? Sono disponibile anche per una prima telefonata o per passare da voi.`;
   return base
     .replaceAll("{attività}", p.name)
     .replaceAll("{Gancio}", g.charAt(0).toUpperCase() + g.slice(1))
