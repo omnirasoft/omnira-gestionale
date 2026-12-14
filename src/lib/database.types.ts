@@ -522,6 +522,7 @@ export type ProspectRow = {
   city: string | null;
   phone: string | null;
   website: string | null;
+  demo_url: string | null;
   comparison: Json | null;
   compared_at: string | null;
   email: string | null;
@@ -536,7 +537,7 @@ export type ProspectRow = {
   status: ProspectStatus;
   messages: Json | null;
   messages_at: string | null;
-  channel: "telefono" | "linkedin" | "email" | "di_persona" | null;
+  channel: "telefono" | "linkedin" | "email" | "di_persona" | "whatsapp" | null;
   contacted_at: string | null;
   followup_on: string | null;
   lead_id: string | null;

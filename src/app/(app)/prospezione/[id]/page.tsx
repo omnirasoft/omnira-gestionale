@@ -36,7 +36,7 @@ export default async function ProspectPage({ params }: PageProps<"/prospezione/[
         description={[p.category, p.city].filter(Boolean).join(" · ")}
       />
       <PageBody>
-        <ProspectDetail p={p} canEdit={can.editLeads(user.role)} aiOn={prospectingConfig().ai} sender={sender.email} />
+        <ProspectDetail p={p} canEdit={can.editLeads(user.role)} aiOn={prospectingConfig().ai} sender={sender.email} me={{ name: user.full_name, company: sender.company }} />
       </PageBody>
     </>
   );

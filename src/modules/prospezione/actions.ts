@@ -150,7 +150,7 @@ export async function saveNotesAction(id: string, notes: string): Promise<Action
   return { ok: true, message: "Note salvate" };
 }
 
-const CHANNEL_LABEL = { telefono: "Telefonata", linkedin: "Messaggio LinkedIn", email: "Email", di_persona: "Visita" } as const;
+const CHANNEL_LABEL = { telefono: "Telefonata", linkedin: "Messaggio LinkedIn", email: "Email", di_persona: "Visita", whatsapp: "Messaggio WhatsApp" } as const;
 
 /**
  * "Ho contattato": diventa (o aggiorna) un lead con fonte Prospezione, registra il contatto
@@ -159,7 +159,7 @@ const CHANNEL_LABEL = { telefono: "Telefonata", linkedin: "Messaggio LinkedIn", 
 export async function markContactedAction(id: string, input: { channel: keyof typeof CHANNEL_LABEL; followupDays: number; outcome?: string }): Promise<ActionResult<{ leadId: string }>> {
   const user = await requireRole([...EDITORS]);
   const supabase = await createClient();
-  const channel = z.enum(["telefono", "linkedin", "email", "di_persona"]).parse(input.channel);
+  const channel = z.enum(["telefono", "linkedin", "email", "di_persona", "whatsapp"]).parse(input.channel);
   const days = z.number().int().min(1).max(60).parse(input.followupDays);
   const outcome = z.string().max(1000).optional().parse(input.outcome)?.trim();
   const { data: p } = await supabase.from("prospects").select("*").eq("id", z.guid().parse(id)).single();
@@ -339,4 +339,26 @@ export async function compareAction(input: z.input<typeof compareSchema>): Promi
   if (error) return fromDbError(error);
   revalidatePath(`${PATH}/${id}`);
   return { ok: true, message: `Confronto pronto: ${competitors.length} concorrenti, ${keywords.length} ${keywords.length === 1 ? "parola chiave" : "parole chiave"}` };
+}
+
+/** Link alla demo preparata per questa azienda (vuoto = lo tolgo) */
+export async function setDemoUrlAction(id: string, url: string): Promise<ActionResult> {
+  await requireRole([...EDITORS]);
+  const pid = z.guid().parse(id);
+  let v = url.trim();
+  if (v && !/^https?:\/\//i.test(v)) v = `https://${v}`;
+  if (v) {
+    try {
+      const u = new URL(v);
+      if (!u.hostname.includes(".") || v.length > 500) throw new Error();
+      v = u.toString();
+    } catch {
+      return { ok: false, error: "Link della demo non valido" };
+    }
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("prospects").update({ demo_url: v || null }).eq("id", pid);
+  if (error) return fromDbError(error);
+  revalidatePath(`${PATH}/${pid}`);
+  return { ok: true, message: v ? "Link della demo salvato" : "Link della demo tolto" };
 }

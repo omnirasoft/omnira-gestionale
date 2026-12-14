@@ -16,18 +16,32 @@ import { gmailUrl, mailtoUrl } from "../mail";
 import type { ProspectItem } from "../queries";
 import type { SiteCheck } from "../site-check";
 import { Check2, CopyButton, STATUS, ScorePill, tagsOf } from "./ui";
+import { WhatsAppTab } from "./whatsapp-tab";
+import { waNumber } from "../whatsapp";
 
 type Msgs = { telefono: string; linkedin: string; email: { oggetto: string; testo: string }; ai: boolean };
 
-export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; canEdit: boolean; aiOn: boolean; sender: string }) {
+export function ProspectDetail({
+  p,
+  canEdit,
+  aiOn,
+  sender,
+  me,
+}: {
+  p: ProspectItem & { comparison?: unknown; demo_url?: string | null };
+  canEdit: boolean;
+  aiOn: boolean;
+  sender: string;
+  me: { name: string; company: string };
+}) {
   const router = useRouter();
   const site = p.site as SiteCheck | null;
   const msgs = p.messages as Msgs | null;
-  const [msgTab, setMsgTab] = React.useState<"email" | "telefono" | "linkedin">("email");
+  const [msgTab, setMsgTab] = React.useState<"whatsapp" | "email" | "telefono" | "linkedin">(waNumber(p.phone)?.mobile ? "whatsapp" : "email");
   const [subject, setSubject] = React.useState(msgs?.email.oggetto ?? "");
   const [body, setBody] = React.useState(msgs?.email.testo ?? "");
   const [email, setEmail] = React.useState(p.email ?? "");
-  const [channel, setChannel] = React.useState<"telefono" | "linkedin" | "email" | "di_persona">(p.email ? "email" : p.phone ? "telefono" : "email");
+  const [channel, setChannel] = React.useState<"whatsapp" | "telefono" | "linkedin" | "email" | "di_persona">(p.email ? "email" : p.phone ? "telefono" : "email");
   const [outcome, setOutcome] = React.useState("");
   const [days, setDays] = React.useState(6);
   const [notes, setNotes] = React.useState(p.notes ?? "");
@@ -154,7 +168,7 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h3 className="text-[14px] font-semibold">Primo contatto</h3>
               <div className="flex gap-1 rounded-md border bg-card p-0.5" role="tablist">
-                {(["email", "telefono", "linkedin"] as const).map((t) => (
+                {(["whatsapp", "email", "telefono", "linkedin"] as const).map((t) => (
                   <button
                     key={t}
                     type="button"
@@ -163,7 +177,7 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
                     onClick={() => setMsgTab(t)}
                     className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", msgTab === t && "bg-muted text-foreground")}
                   >
-                    {t === "telefono" ? "Telefonata" : t === "linkedin" ? "LinkedIn" : "Email"}
+                    {t === "telefono" ? "Telefonata" : t === "linkedin" ? "LinkedIn" : t === "whatsapp" ? "WhatsApp" : "Email"}
                   </button>
                 ))}
               </div>
@@ -171,7 +185,9 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
                 {pending ? <Loader2 className="animate-spin" /> : <Sparkles />} {msgs ? "Riscrivi i testi" : "Prepara i testi"}
               </Button>
             </div>
-            {msgTab === "email" ? (
+            {msgTab === "whatsapp" ? (
+              <WhatsAppTab p={p} me={me} days={days} run={run} pending={pending} />
+            ) : msgTab === "email" ? (
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <label htmlFor="pr-to" className="w-14 text-[12.5px] text-muted-foreground">A</label>
@@ -233,6 +249,7 @@ export function ProspectDetail({ p, canEdit, aiOn, sender }: { p: ProspectItem; 
               <p className="text-[13px] font-semibold">{p.status === "contattato" ? "Nuovo contatto" : "Li hai contattati?"}</p>
               <div className="flex flex-wrap items-center gap-2 text-[13px]">
                 <select value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)} aria-label="Canale" className="h-8 rounded-md border bg-background px-2 text-[13px]">
+                  <option value="whatsapp">WhatsApp</option>
                   <option value="email">Email</option>
                   <option value="telefono">Telefonata</option>
                   <option value="linkedin">LinkedIn</option>

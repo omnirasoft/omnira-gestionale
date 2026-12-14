@@ -26,7 +26,7 @@ export function prospectingConfig() {
 
 export async function getProspect(id: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("prospects").select(LIST).eq("id", id).maybeSingle();
+  const { data } = await supabase.from("prospects").select(`${LIST}, comparison, demo_url`).eq("id", id).maybeSingle();
   return data;
 }
 
