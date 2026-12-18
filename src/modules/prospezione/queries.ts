@@ -1,4 +1,5 @@
 import "server-only";
+import type { MessageTemplate } from "./templates";
 import { createClient } from "@/lib/supabase/server";
 import { placesConfigured } from "./places";
 
@@ -26,7 +27,7 @@ export function prospectingConfig() {
 
 export async function getProspect(id: string) {
   const supabase = await createClient();
-  const { data } = await supabase.from("prospects").select(`${LIST}, comparison, demo_url`).eq("id", id).maybeSingle();
+  const { data } = await supabase.from("prospects").select(`${LIST}, comparison, demo_url, contact_name, search:prospect_searches(sector)`).eq("id", id).maybeSingle();
   return data;
 }
 
@@ -46,4 +47,23 @@ export async function getComparison(id: string) {
     .eq("id", id)
     .maybeSingle();
   return data;
+}
+
+/** Modelli dei messaggi, per canale; prima i predefiniti */
+export async function listTemplates() {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("message_templates")
+    .select("id, name, channel, tone, subject, body, is_default, created_by, updated_at")
+    .order("channel")
+    .order("is_default", { ascending: false })
+    .order("name");
+  return (data ?? []) as MessageTemplate[];
+}
+
+/** Nomi delle persone (per "creato da" nei modelli) */
+export async function profileNames() {
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, full_name");
+  return Object.fromEntries((data ?? []).map((p) => [p.id, p.full_name])) as Record<string, string>;
 }

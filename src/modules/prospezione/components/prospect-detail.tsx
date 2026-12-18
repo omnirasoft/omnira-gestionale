@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BarChart3, Check, ChevronRight, ExternalLink, Globe, Loader2, Mail, MapPin, Phone, RefreshCw, Send, Sparkles, Star, UserSearch } from "lucide-react";
+import { BarChart3, Check, ChevronRight, ExternalLink, Globe, Mail, MapPin, Phone, RefreshCw, Send, Star, UserSearch } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,35 +11,36 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ProspectStatus } from "@/lib/database.types";
 import { cn, formatDate } from "@/lib/utils";
-import { generateMessagesAction, markContactedAction, reanalyzeAction, saveNotesAction, setEmailAction, setStatusAction } from "../actions";
+import { markContactedAction, reanalyzeAction, saveNotesAction, setContactNameAction, setEmailAction, setStatusAction } from "../actions";
 import { gmailUrl, mailtoUrl } from "../mail";
 import type { ProspectItem } from "../queries";
 import type { SiteCheck } from "../site-check";
 import { Check2, CopyButton, STATUS, ScorePill, tagsOf } from "./ui";
 import { WhatsAppTab } from "./whatsapp-tab";
+import { type MessageTemplate, type Sender, type TemplateChannel, type TemplateSubject, render } from "../templates";
 import { waNumber } from "../whatsapp";
 
-type Msgs = { telefono: string; linkedin: string; email: { oggetto: string; testo: string }; ai: boolean };
 
 export function ProspectDetail({
   p,
   canEdit,
-  aiOn,
   sender,
   me,
+  templates,
 }: {
-  p: ProspectItem & { comparison?: unknown; demo_url?: string | null };
+  p: ProspectItem & { comparison?: unknown; demo_url?: string | null; contact_name?: string | null; search?: { sector: string } | null };
   canEdit: boolean;
-  aiOn: boolean;
   sender: string;
-  me: { name: string; company: string };
+  me: Sender;
+  templates: MessageTemplate[];
 }) {
   const router = useRouter();
   const site = p.site as SiteCheck | null;
-  const msgs = p.messages as Msgs | null;
-  const [msgTab, setMsgTab] = React.useState<"whatsapp" | "email" | "telefono" | "linkedin">(waNumber(p.phone)?.mobile ? "whatsapp" : "email");
-  const [subject, setSubject] = React.useState(msgs?.email.oggetto ?? "");
-  const [body, setBody] = React.useState(msgs?.email.testo ?? "");
+  const [msgTab, setMsgTab] = React.useState<TemplateChannel>(waNumber(p.phone)?.mobile ? "whatsapp" : "email");
+  // modello scelto per ogni canale (all'inizio il predefinito)
+  const [chosen, setChosen] = React.useState<Partial<Record<TemplateChannel, string>>>({});
+  const [contact, setContact] = React.useState(p.contact_name ?? "");
+  const [emailCustom, setEmailCustom] = React.useState<{ subject: string; body: string } | null>(null);
   const [email, setEmail] = React.useState(p.email ?? "");
   const [channel, setChannel] = React.useState<"whatsapp" | "telefono" | "linkedin" | "email" | "di_persona">(p.email ? "email" : p.phone ? "telefono" : "email");
   const [outcome, setOutcome] = React.useState("");
@@ -54,13 +55,16 @@ export function ProspectDetail({
       after?.();
       router.refresh();
     });
-  // quando arrivano messaggi nuovi, aggiorno la bozza dell'email
-  const [seen, setSeen] = React.useState(p.messages_at);
-  if (seen !== p.messages_at) {
-    setSeen(p.messages_at);
-    setSubject(msgs?.email.oggetto ?? "");
-    setBody(msgs?.email.testo ?? "");
-  }
+  const forChannel = templates.filter((t) => t.channel === msgTab);
+  const tpl = forChannel.find((t) => t.id === chosen[msgTab]) ?? forChannel.find((t) => t.is_default) ?? forChannel[0];
+  const subjectData: TemplateSubject = { ...p, sector: p.search?.sector, contact_name: contact };
+  const renderWith = (demo?: string) => (tpl ? render(tpl, { ...subjectData, demo_url: demo ?? p.demo_url }, me) : { subject: "", body: "" });
+  const rendered = renderWith();
+  const subject = emailCustom?.subject ?? rendered.subject;
+  const body = emailCustom?.body ?? rendered.body;
+  const setSubject = (v: string) => setEmailCustom({ subject: v, body });
+  const setBody = (v: string) => setEmailCustom({ subject, body: v });
+  const contactChanged = contact.trim() !== (p.contact_name ?? "");
   const st = STATUS[p.status];
   const draft = { to: email ? [email] : [], subject, body };
   const emailChanged = email.trim() !== (p.email ?? "");
@@ -180,12 +184,46 @@ export function ProspectDetail({
                   </button>
                 ))}
               </div>
-              <Button size="sm" variant="outline" className="ml-auto" disabled={pending} onClick={() => run(() => generateMessagesAction(p.id))}>
-                {pending ? <Loader2 className="animate-spin" /> : <Sparkles />} {msgs ? "Riscrivi i testi" : "Prepara i testi"}
-              </Button>
+              <div className="ml-auto flex items-center gap-2">
+                <label htmlFor="pr-tpl" className="text-[12.5px] text-muted-foreground">
+                  Messaggio
+                </label>
+                <select
+                  id="pr-tpl"
+                  value={tpl?.id ?? ""}
+                  onChange={(e) => {
+                    setChosen({ ...chosen, [msgTab]: e.target.value });
+                    if (msgTab === "email") setEmailCustom(null);
+                  }}
+                  className="filter-select max-w-[14rem]"
+                  disabled={!forChannel.length}
+                >
+                  {!forChannel.length && <option value="">Nessun modello</option>}
+                  {forChannel.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                      {t.is_default ? " ★" : ""}
+                    </option>
+                  ))}
+                </select>
+                <Link href="/prospezione/messaggi" className="text-[12.5px] font-medium text-primary hover:underline">
+                  Gestisci
+                </Link>
+              </div>
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <label htmlFor="pr-contact" className="w-14 text-[12.5px] text-muted-foreground">
+                Referente
+              </label>
+              <Input id="pr-contact" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Nome della persona da salutare (es. Valentina)" className="h-8 w-72 max-w-full bg-background text-[13px]" />
+              {contactChanged && (
+                <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => setContactNameAction(p.id, contact))}>
+                  Salva
+                </Button>
+              )}
             </div>
             {msgTab === "whatsapp" ? (
-              <WhatsAppTab p={p} me={me} days={days} run={run} pending={pending} />
+              <WhatsAppTab key={`${tpl?.id}-${tpl?.body.length}`} p={p} render={(demo) => renderWith(demo).body} hasTemplate={!!tpl} days={days} run={run} pending={pending} />
             ) : msgTab === "email" ? (
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -213,9 +251,9 @@ export function ProspectDetail({
                 </div>
                 <div className="flex items-center gap-2">
                   <label htmlFor="pr-subj" className="w-14 text-[12.5px] text-muted-foreground">Oggetto</label>
-                  <Input id="pr-subj" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Premi «Prepara i testi» o scrivilo tu" className="h-8 min-w-0 flex-1 bg-background text-[13px]" />
+                  <Input id="pr-subj" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Oggetto dell'email" className="h-8 min-w-0 flex-1 bg-background text-[13px]" />
                 </div>
-                <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} aria-label="Testo dell'email" placeholder="Premi «Prepara i testi» per una bozza basata sui problemi trovati, poi correggila." className="bg-background text-[13px]" />
+                <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} aria-label="Testo dell'email" placeholder="Scegli un modello in alto o scrivi il testo" className="bg-background text-[13px]" />
                 <div className="flex flex-wrap gap-2">
                   <Button asChild size="sm" className="bg-sales text-on-warning hover:bg-sales/90" disabled={!email || !body}>
                     <a href={email && body ? gmailUrl(sender, draft) : undefined} target="_blank" rel="noreferrer" aria-disabled={!email || !body}>
@@ -233,13 +271,15 @@ export function ProspectDetail({
                   Si apre la bozza: la rileggi e la invii tu. In Gmail parte dall&apos;account {sender} se è collegato nel browser; nel programma di posta il mittente lo scegli lì.
                 </p>
               </div>
-            ) : !msgs ? (
-              <p className="text-[12.5px] text-muted-foreground">Premi «Prepara i testi» per la scaletta della telefonata e il messaggio LinkedIn{aiOn ? " (scritti dall'AI)" : ""}.</p>
+            ) : !tpl ? (
+              <p className="text-[12.5px] text-muted-foreground">
+                Nessun modello per questo canale: crealo in <Link href="/prospezione/messaggi" className="text-primary hover:underline">Modelli di messaggio</Link>.
+              </p>
             ) : (
               <div className="flex flex-col gap-2">
-                <pre className="rounded-md bg-card p-3 font-sans text-[13px] whitespace-pre-wrap">{msgTab === "telefono" ? msgs.telefono : msgs.linkedin}</pre>
+                <pre className="rounded-md bg-card p-3 font-sans text-[13px] whitespace-pre-wrap">{rendered.body}</pre>
                 <div>
-                  <CopyButton text={msgTab === "telefono" ? msgs.telefono : msgs.linkedin} />
+                  <CopyButton text={rendered.body} />
                 </div>
               </div>
             )}

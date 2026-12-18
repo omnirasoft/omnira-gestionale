@@ -5,7 +5,7 @@ import { PageBody, PageHeader } from "@/components/app/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { ProspectDetail } from "@/modules/prospezione/components/prospect-detail";
-import { getProspect, prospectingConfig, senderInfo } from "@/modules/prospezione/queries";
+import { getProspect, listTemplates, senderInfo } from "@/modules/prospezione/queries";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -20,7 +20,7 @@ export default async function ProspectPage({ params }: PageProps<"/prospezione/[
   if (!UUID.test(id)) notFound();
   const user = await getCurrentUser();
   if (user.role === "team") redirect("/");
-  const [p, sender] = await Promise.all([getProspect(id), senderInfo()]);
+  const [p, sender, templates] = await Promise.all([getProspect(id), senderInfo(), listTemplates()]);
   if (!p) notFound();
   return (
     <>
@@ -36,7 +36,7 @@ export default async function ProspectPage({ params }: PageProps<"/prospezione/[
         description={[p.category, p.city].filter(Boolean).join(" · ")}
       />
       <PageBody>
-        <ProspectDetail p={p} canEdit={can.editLeads(user.role)} aiOn={prospectingConfig().ai} sender={sender.email} me={{ name: user.full_name, company: sender.company }} />
+        <ProspectDetail p={p} canEdit={can.editLeads(user.role)} sender={sender.email} me={{ name: user.full_name, company: sender.company, phone: sender.phone }} templates={templates} />
       </PageBody>
     </>
   );

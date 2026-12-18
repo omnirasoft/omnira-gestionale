@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
-import { Radar } from "lucide-react";
+import { MessageSquareText, Radar } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -27,6 +29,13 @@ export default async function ProspezionePage({ searchParams }: PageProps<"/pros
         area="sales"
         icon={Radar}
         description="Trova aziende della zona, scopri chi ha problemi con il sito o la presenza online e preparati al primo contatto."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/prospezione/messaggi">
+              <MessageSquareText /> Modelli di messaggio
+            </Link>
+          </Button>
+        }
       />
       <PageBody>
         <ProspectingView prospects={prospects} searches={searches} config={prospectingConfig()} canEdit={editor} sender={{ ...sender, name: user.full_name }} />

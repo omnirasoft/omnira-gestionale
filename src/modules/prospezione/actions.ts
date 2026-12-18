@@ -362,3 +362,56 @@ export async function setDemoUrlAction(id: string, url: string): Promise<ActionR
   revalidatePath(`${PATH}/${pid}`);
   return { ok: true, message: v ? "Link della demo salvato" : "Link della demo tolto" };
 }
+
+const templateSchema = z.object({
+  id: z.guid().optional(),
+  name: z.string().trim().min(1, "Dai un nome al modello").max(80),
+  channel: z.enum(["whatsapp", "email", "telefono", "linkedin"]),
+  tone: z.enum(["tu", "voi"]),
+  subject: z.string().trim().max(200).optional().nullable(),
+  body: z.string().trim().min(1, "Il testo è vuoto").max(4000, "Testo troppo lungo (massimo 4000 caratteri)"),
+  is_default: z.boolean().default(false),
+});
+
+/** Crea o modifica un modello di messaggio */
+export async function saveTemplateAction(input: z.input<typeof templateSchema>): Promise<ActionResult<{ id: string }>> {
+  await requireRole([...EDITORS]);
+  const parsed = templateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dati non validi" };
+  const { id, ...v } = parsed.data;
+  const row = { ...v, subject: v.channel === "email" ? v.subject || null : null };
+  const supabase = await createClient();
+  // un solo predefinito per canale
+  if (row.is_default) {
+    let q = supabase.from("message_templates").update({ is_default: false }).eq("channel", row.channel).eq("is_default", true);
+    if (id) q = q.neq("id", id);
+    const { error } = await q;
+    if (error) return fromDbError(error);
+  }
+  const res = id
+    ? await supabase.from("message_templates").update(row).eq("id", id).select("id").single()
+    : await supabase.from("message_templates").insert(row).select("id").single();
+  if (res.error) return fromDbError(res.error);
+  revalidatePath(PATH, "layout");
+  return { ok: true, message: id ? "Modello salvato" : "Modello creato", data: { id: res.data.id } };
+}
+
+export async function deleteTemplateAction(id: string): Promise<ActionResult> {
+  await requireRole([...EDITORS]);
+  const supabase = await createClient();
+  const { error } = await supabase.from("message_templates").delete().eq("id", z.guid().parse(id));
+  if (error) return fromDbError(error);
+  revalidatePath(PATH, "layout");
+  return { ok: true, message: "Modello eliminato" };
+}
+
+/** Nome del referente da salutare (es. "Valentina") */
+export async function setContactNameAction(id: string, name: string): Promise<ActionResult> {
+  await requireRole([...EDITORS]);
+  const v = name.trim().slice(0, 80);
+  const supabase = await createClient();
+  const { error } = await supabase.from("prospects").update({ contact_name: v || null }).eq("id", z.guid().parse(id));
+  if (error) return fromDbError(error);
+  revalidatePath(`${PATH}/${id}`);
+  return { ok: true, message: v ? "Referente salvato" : "Referente tolto" };
+}

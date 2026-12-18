@@ -1,74 +1,42 @@
 "use client";
 
 import * as React from "react";
-import { Check, MessageCircle, Pencil, RotateCcw } from "lucide-react";
+import { Check, MessageCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { markContactedAction, setDemoUrlAction } from "../actions";
 import type { ProspectItem } from "../queries";
-import { WA_BASE, waNumber, waText, waUrl } from "../whatsapp";
+import { waNumber, waUrl } from "../whatsapp";
 import { CopyButton } from "./ui";
 
 type Result = { ok: boolean; error?: string; message?: string };
 type Run = (fn: () => Promise<Result>, after?: () => void) => void;
 
-const BASE_KEY = "omnira.prospezione.whatsapp.base";
-const BASE_EVENT = "omnira-wa-base";
-
-/** Testo base salvato su questo browser (letto dopo l'idratazione, così server e client combaciano) */
-function useSavedBase() {
-  return React.useSyncExternalStore(
-    (cb) => {
-      window.addEventListener(BASE_EVENT, cb);
-      window.addEventListener("storage", cb);
-      return () => {
-        window.removeEventListener(BASE_EVENT, cb);
-        window.removeEventListener("storage", cb);
-      };
-    },
-    () => {
-      try {
-        return window.localStorage.getItem(BASE_KEY);
-      } catch {
-        return null;
-      }
-    },
-    () => null,
-  );
-}
-
-function saveBase(v: string | null) {
-  try {
-    if (v == null) window.localStorage.removeItem(BASE_KEY);
-    else window.localStorage.setItem(BASE_KEY, v);
-  } catch {}
-  window.dispatchEvent(new Event(BASE_EVENT));
-}
-
-/** Scheda "WhatsApp" del primo contatto: numero, link alla demo, testo pronto e apertura di WhatsApp */
+/** Scheda "WhatsApp" del primo contatto: numero, link alla demo, testo dal modello scelto e apertura di WhatsApp */
 export function WhatsAppTab({
   p,
-  me,
+  render,
+  hasTemplate,
   days,
   run,
   pending,
 }: {
-  p: ProspectItem & { comparison?: unknown; demo_url?: string | null };
-  me: { name: string; company: string };
+  p: ProspectItem & { demo_url?: string | null };
+  /** il testo del modello scelto, con il link alla demo indicato */
+  render: (demo: string) => string;
+  hasTemplate: boolean;
   days: number;
   run: Run;
   pending: boolean;
 }) {
   const [phone, setPhone] = React.useState(p.phone ?? "");
   const [demo, setDemo] = React.useState(p.demo_url ?? "");
-  const base = useSavedBase() || WA_BASE;
-  const [baseDraft, setBaseDraft] = React.useState<string | null>(null);
-  /** null = testo generato dal testo base; una stringa = modificato a mano */
+  /** null = testo dal modello; una stringa = modificato a mano */
   const [custom, setCustom] = React.useState<string | null>(null);
   const [opened, setOpened] = React.useState(false);
 
-  const text = custom ?? waText(base, p, me, demo);
+  const text = custom ?? render(demo);
   const edited = custom != null;
   const num = waNumber(phone);
   const demoChanged = demo.trim() !== (p.demo_url ?? "");
@@ -112,7 +80,8 @@ export function WhatsAppTab({
       <Textarea
         value={text}
         onChange={(e) => setCustom(e.target.value)}
-        rows={11}
+        rows={14}
+        placeholder={hasTemplate ? undefined : "Nessun modello WhatsApp: crealo in Modelli di messaggio, o scrivi qui il testo"}
         aria-label="Testo del messaggio WhatsApp"
         className="bg-background text-[13px]"
       />
@@ -126,12 +95,10 @@ export function WhatsAppTab({
         <CopyButton text={text} />
         {edited && (
           <Button size="sm" variant="ghost" onClick={() => setCustom(null)}>
-            <RotateCcw /> Rifai dal testo base
+            <RotateCcw /> Torna al testo del modello
           </Button>
         )}
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setBaseDraft(baseDraft == null ? base : null)}>
-          <Pencil /> Testo base
-        </Button>
+
       </div>
 
       {opened && (
@@ -149,39 +116,6 @@ export function WhatsAppTab({
           <Button size="sm" variant="ghost" onClick={() => setOpened(false)}>
             No
           </Button>
-        </div>
-      )}
-
-      {baseDraft != null && (
-        <div className="flex flex-col gap-2 rounded-lg border bg-card p-3">
-          <p className="text-[12px] text-muted-foreground">
-            Il testo da cui parte ogni messaggio, salvato su questo browser. Si riempiono da soli: <code>{"{nome}"}</code> (tu), <code>{"{azienda}"}</code>, <code>{"{attività}"}</code>,{" "}
-            <code>{"{gancio}"}</code> o <code>{"{Gancio}"}</code> a inizio frase (quello che abbiamo visto online: posizione su Google, sito mancante o non adatto al telefono…) e <code>{"{demo}"}</code> (il link, o la domanda se possiamo mandarla).
-          </p>
-          <Textarea value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} rows={10} aria-label="Testo base WhatsApp" className="bg-background font-mono text-[12.5px]" />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              onClick={() => {
-                saveBase(baseDraft);
-                setCustom(null);
-                setBaseDraft(null);
-              }}
-            >
-              Salva testo base
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                saveBase(null);
-                setBaseDraft(WA_BASE);
-                setCustom(null);
-              }}
-            >
-              Torna al testo originale
-            </Button>
-          </div>
         </div>
       )}
 

@@ -522,6 +522,7 @@ export type ProspectRow = {
   city: string | null;
   phone: string | null;
   website: string | null;
+  contact_name: string | null;
   demo_url: string | null;
   comparison: Json | null;
   compared_at: string | null;
@@ -705,6 +706,12 @@ export type Database = {
           { foreignKeyName: "leads_client_id_fkey"; columns: ["client_id"]; isOneToOne: false; referencedRelation: "clients"; referencedColumns: ["id"] },
           { foreignKeyName: "leads_created_by_fkey"; columns: ["created_by"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] },
         ];
+      };
+      message_templates: {
+        Row: { id: string; name: string; channel: "whatsapp" | "email" | "telefono" | "linkedin"; tone: "tu" | "voi"; subject: string | null; body: string; is_default: boolean; created_by: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; name: string; channel: "whatsapp" | "email" | "telefono" | "linkedin"; tone?: "tu" | "voi"; subject?: string | null; body: string; is_default?: boolean; created_by?: string | null };
+        Update: { name?: string; channel?: "whatsapp" | "email" | "telefono" | "linkedin"; tone?: "tu" | "voi"; subject?: string | null; body?: string; is_default?: boolean };
+        Relationships: [];
       };
       prospects: {
         Row: ProspectRow;
