@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { cn } from "@/lib/utils";
 
 const STATI = [
   { value: "", label: "Tutti" },
@@ -34,14 +33,13 @@ export function ProjectFilters() {
   };
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
+      <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
         {STATI.map((s) => (
           <button
             key={s.value}
             type="button"
             aria-pressed={stato === s.value}
             onClick={() => set("stato", s.value)}
-            className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", stato === s.value && "bg-muted text-foreground")}
           >
             {s.label}
           </button>
@@ -49,7 +47,7 @@ export function ProjectFilters() {
       </div>
       <label className="flex items-center gap-2 text-[13px]">
         <span className="text-muted-foreground">Ordina</span>
-        <select value={ordine} onChange={(e) => set("ordine", e.target.value)} aria-label="Ordina i progetti" className="h-8 rounded-md border bg-card px-2 text-[13px]">
+        <select value={ordine} onChange={(e) => set("ordine", e.target.value)} aria-label="Ordina i progetti" className="filter-select">
           {ORDINI.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}

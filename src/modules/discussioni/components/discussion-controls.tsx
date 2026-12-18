@@ -144,14 +144,13 @@ export function DiscussionFilters() {
     router.replace(`/discussioni?${next.toString()}`, { scroll: false });
   };
   const group = (key: string, items: typeof STATI, label: string) => (
-    <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label={label}>
+    <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label={label}>
       {items.map((s) => (
         <button
           key={s.value}
           type="button"
           aria-pressed={(params.get(key) ?? "") === s.value}
           onClick={() => set(key, s.value)}
-          className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", (params.get(key) ?? "") === s.value && "bg-muted text-foreground")}
         >
           {s.label}
         </button>

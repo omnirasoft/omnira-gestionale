@@ -155,6 +155,68 @@
   }
 }
 
+/*
+ * Filtri a schede (Tutti / Da incassare / Scaduti…) e menu di filtro: azzurro istituzionale,
+ * un po' più grandi del testo normale così si vedono. Nel layer "components": le classi Tailwind
+ * scritte sul singolo elemento restano più forti.
+ */
+@layer components {
+  .seg {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: calc(var(--radius) + 2px);
+    border: 1px solid color-mix(in oklab, var(--color-primary) 22%, transparent);
+    background: color-mix(in oklab, var(--color-primary) 6%, var(--color-card));
+  }
+  .seg > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2.125rem;
+    padding-inline: 0.875rem;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--color-primary) 72%, var(--color-foreground));
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+  }
+  .seg > button:hover {
+    background: color-mix(in oklab, var(--color-primary) 11%, transparent);
+    color: var(--color-primary);
+  }
+  .seg > button[aria-pressed="true"],
+  .seg > button[aria-selected="true"] {
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+    font-weight: 600;
+    box-shadow: 0 1px 2px color-mix(in oklab, var(--color-primary) 35%, transparent);
+  }
+  .seg > button:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+  .filter-select {
+    height: 2.375rem;
+    border-radius: calc(var(--radius) - 2px);
+    border: 1px solid color-mix(in oklab, var(--color-primary) 28%, transparent);
+    background-color: color-mix(in oklab, var(--color-primary) 5%, var(--color-card));
+    padding-inline: 0.625rem;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-primary) 72%, var(--color-foreground));
+  }
+  .filter-select:hover {
+    border-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
+  }
+  .filter-select:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+}
+
 /* Risposte dell'assistente (markdown) */
 .assistant-md > * + * { margin-top: 0.6em; }
 .assistant-md ul { list-style: disc; padding-left: 1.2em; }

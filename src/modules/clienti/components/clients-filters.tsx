@@ -43,17 +43,13 @@ export function ClientsFilters() {
           aria-label="Cerca clienti"
         />
       </div>
-      <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
+      <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
         {chips.map((c) => (
           <button
             key={c.value}
             type="button"
             onClick={() => update("stato", c.value)}
             aria-pressed={status === c.value}
-            className={cn(
-              "h-7 rounded px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-              status === c.value && "bg-muted text-foreground",
-            )}
           >
             {c.label}
           </button>

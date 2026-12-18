@@ -115,7 +115,7 @@ export function ProspectingView({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="tablist" aria-label="Stato">
+        <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="tablist" aria-label="Stato">
           {TABS.filter((t) => t.v === "tutti" || counts[t.v] || t.v === "da_valutare" || t.v === "da_contattare").map((t) => (
             <button
               key={t.v}
@@ -123,14 +123,13 @@ export function ProspectingView({
               role="tab"
               aria-selected={tab === t.v}
               onClick={() => (setTab(t.v), setSelected(new Set()))}
-              className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", tab === t.v && "bg-muted text-foreground")}
             >
               {t.label} <span className="tabular opacity-70">{t.v === "tutti" ? prospects.length : (counts[t.v] ?? 0)}</span>
             </button>
           ))}
         </div>
         {searches.length > 0 && (
-          <select value={searchId} onChange={(e) => setSearchId(e.target.value)} aria-label="Ricerca" className="h-8 max-w-[16rem] rounded-md border bg-card px-2 text-[13px]">
+          <select value={searchId} onChange={(e) => setSearchId(e.target.value)} aria-label="Ricerca" className="filter-select max-w-[16rem]">
             <option value="">Tutte le ricerche</option>
             {searches.map((s) => (
               <option key={s.id} value={s.id}>
@@ -139,7 +138,7 @@ export function ProspectingView({
             ))}
           </select>
         )}
-        <select value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} aria-label="Interesse minimo" className="h-8 rounded-md border bg-card px-2 text-[13px]">
+        <select value={minScore} onChange={(e) => setMinScore(Number(e.target.value))} aria-label="Interesse minimo" className="filter-select">
           <option value={0}>Qualsiasi interesse</option>
           <option value={3}>Interesse 3+</option>
           <option value={4}>Interesse 4+</option>

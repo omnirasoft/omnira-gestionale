@@ -322,7 +322,7 @@ function PromptDetail({
 
       {/* Varianti */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="tablist" aria-label="Varianti">
+        <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="tablist" aria-label="Varianti">
           {prompt.versions.map((v) => (
             <button
               key={v.id}
@@ -333,10 +333,7 @@ function PromptDetail({
                 setVid(v.id);
                 if (compare === v.id) setCompare(null);
               }}
-              className={cn(
-                "flex h-7 items-center gap-1 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground",
-                v.id === version?.id && "bg-primary text-primary-foreground hover:text-primary-foreground",
-              )}
+              className="flex items-center gap-1"
               title={v.label ?? undefined}
             >
               v{v.number}

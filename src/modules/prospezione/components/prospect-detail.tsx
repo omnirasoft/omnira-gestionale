@@ -167,7 +167,7 @@ export function ProspectDetail({
           <section className="rounded-xl border border-sales/40 bg-sales/5 p-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h3 className="text-[14px] font-semibold">Primo contatto</h3>
-              <div className="flex gap-1 rounded-md border bg-card p-0.5" role="tablist">
+              <div className="seg" role="tablist">
                 {(["whatsapp", "email", "telefono", "linkedin"] as const).map((t) => (
                   <button
                     key={t}
@@ -175,7 +175,6 @@ export function ProspectDetail({
                     role="tab"
                     aria-selected={msgTab === t}
                     onClick={() => setMsgTab(t)}
-                    className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", msgTab === t && "bg-muted text-foreground")}
                   >
                     {t === "telefono" ? "Telefonata" : t === "linkedin" ? "LinkedIn" : t === "whatsapp" ? "WhatsApp" : "Email"}
                   </button>

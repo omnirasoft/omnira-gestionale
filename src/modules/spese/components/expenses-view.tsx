@@ -121,14 +121,14 @@ export function SpeseView({
     <div className="flex flex-col gap-5">
       {/* Periodo, persone, azioni */}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Periodo">
+        <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Periodo">
           {(["tutto", "mese", "anno"] as const).map((p) => (
             <button
               key={p}
               type="button"
               aria-pressed={period === p}
               onClick={() => setPeriod(p)}
-              className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground capitalize hover:text-foreground", period === p && "bg-muted text-foreground")}
+              className="capitalize"
             >
               {p}
             </button>
@@ -146,14 +146,13 @@ export function SpeseView({
           </div>
         )}
         {showPeople && (
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Persona">
+          <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Persona">
             {[{ id: "tutti", full_name: "Tutti" }, ...people].map((p) => (
               <button
                 key={p.id}
                 type="button"
                 aria-pressed={person === p.id}
                 onClick={() => setPerson(p.id)}
-                className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", person === p.id && "bg-money/12 text-money-ink")}
               >
                 {p.id === meId ? "Le mie" : p.full_name.split(" ")[0]}
               </button>

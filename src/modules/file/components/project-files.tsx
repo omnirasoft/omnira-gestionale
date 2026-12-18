@@ -195,7 +195,7 @@ export function ProjectFiles({ projectId, files, meId, isAdmin }: { projectId: s
       {/* Elenco */}
       {files.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per tipo">
+          <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per tipo">
             {(["tutti", ...Object.keys(FILE_CATEGORY)] as (FileCategory | "tutti")[])
               .filter((k) => k === "tutti" || counts[k])
               .map((k) => (
@@ -204,7 +204,6 @@ export function ProjectFiles({ projectId, files, meId, isAdmin }: { projectId: s
                   type="button"
                   aria-pressed={filter === k}
                   onClick={() => setFilter(k)}
-                  className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", filter === k && "bg-muted text-foreground")}
                 >
                   {k === "tutti" ? `Tutti (${files.length})` : `${FILE_CATEGORY[k].label} (${counts[k]})`}
                 </button>

@@ -83,7 +83,7 @@ export function InvoicesView({
     <div className="flex flex-col gap-4">
       <ConnectionBar info={info} isAdmin={isAdmin} canManage={canManage} />
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 rounded-lg border bg-card p-1" role="tablist">
+        <div className="seg" role="tablist">
           {(
             [
               ["emesse", `Emesse (${invoices.length})`, toFix],
@@ -96,7 +96,7 @@ export function InvoicesView({
               role="tab"
               aria-selected={tab === k}
               onClick={() => setTab(k)}
-              className={cn("flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground", tab === k && "bg-money text-white hover:text-white")}
+              className="flex items-center gap-1.5"
             >
               {label}
               {badge > 0 && <span className={cn("rounded-full px-1.5 text-[11px] font-semibold", tab === k ? "bg-white/25" : "bg-destructive text-white")}>{badge}</span>}
@@ -259,20 +259,19 @@ function IssuedList({ invoices, prefix, today }: { invoices: InvoiceListItem[]; 
         <Stat label="Da correggere" value={String(toFix)} tone="danger" sub={toFix ? "Scartate o non partite" : "Nessuna"} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
+        <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.v}
               type="button"
               aria-pressed={status === f.v}
               onClick={() => setStatus(f.v)}
-              className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", status === f.v && "bg-muted text-foreground")}
             >
               {f.label}
             </button>
           ))}
         </div>
-        <select value={client} onChange={(e) => setClient(e.target.value)} aria-label="Filtra per cliente" className="h-8 max-w-[14rem] rounded-md border bg-card px-2 text-[13px]">
+        <select value={client} onChange={(e) => setClient(e.target.value)} aria-label="Filtra per cliente" className="filter-select max-w-[14rem]">
           <option value="">Tutti i clienti</option>
           {clients.map(([id, name]) => (
             <option key={id} value={id}>
@@ -280,7 +279,7 @@ function IssuedList({ invoices, prefix, today }: { invoices: InvoiceListItem[]; 
             </option>
           ))}
         </select>
-        <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Anno" className="h-8 rounded-md border bg-card px-2 text-[13px]">
+        <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Anno" className="filter-select">
           <option value="">Tutti gli anni</option>
           {years.map((y) => (
             <option key={y} value={y}>
@@ -418,14 +417,13 @@ function PurchaseList({ purchases, projects, canManage, today }: { purchases: Pu
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
+        <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra per stato">
           {P_FILTERS.map((f) => (
             <button
               key={f.v}
               type="button"
               aria-pressed={status === f.v}
               onClick={() => setStatus(f.v)}
-              className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", status === f.v && "bg-muted text-foreground")}
             >
               {f.label}
             </button>

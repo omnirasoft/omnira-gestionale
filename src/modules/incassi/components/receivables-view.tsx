@@ -106,14 +106,13 @@ export function ReceivablesView({
 
       <div className="flex flex-wrap items-center gap-3">
         {showFilters && (
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra">
+          <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="group" aria-label="Filtra">
             {FILTERS.map((f) => (
               <button
                 key={f.value}
                 type="button"
                 aria-pressed={filter === f.value}
                 onClick={() => setFilter(f.value)}
-                className={cn("h-7 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground", filter === f.value && "bg-muted text-foreground")}
               >
                 {f.label}
               </button>
@@ -127,7 +126,7 @@ export function ReceivablesView({
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
               aria-label="Filtra per cliente"
-              className={cn("h-8 max-w-[22rem] min-w-0 rounded-md border bg-card px-2 text-[13px]", clientId && "border-money font-semibold text-money-ink")}
+              className={cn("filter-select max-w-[22rem] min-w-0", clientId && "border-money font-semibold text-money-ink")}
             >
               <option value="">Tutti i clienti ({clientOptions.length})</option>
               {clientOptions.map((c) => (

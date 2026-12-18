@@ -128,7 +128,7 @@ export function TaskWorkspace({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-md border bg-card p-0.5 [scrollbar-width:none] [&>*]:shrink-0" role="tablist" aria-label="Vista">
+        <div className="seg max-w-full overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" role="tablist" aria-label="Vista">
           {VIEWS.map((v) => (
             <button
               key={v.value}
@@ -136,10 +136,7 @@ export function TaskWorkspace({
               role="tab"
               aria-selected={view === v.value}
               onClick={() => setParam("vista", v.value)}
-              className={cn(
-                "flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground",
-                view === v.value && "bg-muted text-foreground",
-              )}
+              className="flex items-center gap-1.5"
             >
               <v.icon className="size-3.5" /> {v.label}
             </button>
