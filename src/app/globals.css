@@ -170,7 +170,7 @@
     border: 1px solid color-mix(in oklab, var(--color-primary) 22%, transparent);
     background: color-mix(in oklab, var(--color-primary) 6%, var(--color-card));
   }
-  .seg > button {
+  .seg > :is(button, a) {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -183,18 +183,18 @@
     color: color-mix(in oklab, var(--color-primary) 72%, var(--color-foreground));
     transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
   }
-  .seg > button:hover {
+  .seg > :is(button, a):hover {
     background: color-mix(in oklab, var(--color-primary) 11%, transparent);
     color: var(--color-primary);
   }
-  .seg > button[aria-pressed="true"],
-  .seg > button[aria-selected="true"] {
+  .seg > :is(button, a)[aria-pressed="true"],
+  .seg > :is(button, a)[aria-selected="true"] {
     background: var(--color-primary);
     color: var(--color-primary-foreground);
     font-weight: 600;
     box-shadow: 0 1px 2px color-mix(in oklab, var(--color-primary) 35%, transparent);
   }
-  .seg > button:focus-visible {
+  .seg > :is(button, a):focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 1px;
   }
